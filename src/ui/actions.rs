@@ -121,9 +121,9 @@ impl Panel {
                 self.service.settings.paused = !old.paused;
                 self.toast(
                     if old.paused {
-                        "已恢复记录"
+                        tr::resumed()
                     } else {
-                        "已暂停记录"
+                        tr::paused()
                     },
                     None,
                     window,
@@ -178,7 +178,7 @@ impl Panel {
                 self.service.send(Command::Remove(Some(id), now()));
             }
             Action::Undo => {
-                if let Some(token) = self.toast.take().and_then(|toast| toast.undo) {
+                if let Some((token, _)) = self.toast.take().and_then(|toast| toast.undo) {
                     self.service.send(Command::Undo(token));
                 }
             }
@@ -197,7 +197,7 @@ impl Panel {
                     mode = PasteMode::Plain;
                 }
                 if mode == PasteMode::Plain && !row.can_plain {
-                    self.toast("此记录没有纯文本", None, window, cx);
+                    self.toast(tr::no_plain(), None, window, cx);
                     return;
                 }
                 self.cancel_pending_paste();
@@ -210,7 +210,7 @@ impl Panel {
             Action::ToggleWin => self.service.settings.take_win_v = !old.take_win_v,
             Action::ToggleStartup => {
                 if self.service.demo {
-                    self.toast("演示模式不会修改系统启动项", None, window, cx);
+                    self.toast(tr::demo_startup(), None, window, cx);
                 } else {
                     match native::set_startup(!self.startup, &self.service.root) {
                         Ok(()) => self.startup = native::current_startup(),
@@ -224,6 +224,7 @@ impl Panel {
             }
             Action::ToggleFollow => self.service.settings.follow_cursor = !old.follow_cursor,
             Action::PlainDefault => self.service.settings.paste_plain = !old.paste_plain,
+            Action::Language(language) => self.service.settings.language = language,
             Action::Theme(theme) => self.service.settings.theme = theme,
             Action::FileLimit(limit) => self.service.settings.file_limit_mb = limit,
             Action::HistoryLimit(limit) => self.service.settings.history_limit = limit,
@@ -254,7 +255,7 @@ impl Panel {
                         if !old.exclude_apps.contains(&source) {
                             self.service.settings.exclude_apps.push(source);
                         }
-                        self.toast("已排除此来源，历史记录保留", None, window, cx);
+                        self.toast(tr::ignored(), None, window, cx);
                     }
                 }
                 _ => {}
@@ -262,6 +263,19 @@ impl Panel {
         }
         if old != self.service.settings {
             self.service.apply();
+            if old.language != self.service.settings.language {
+                self.language_fade.from(0., 1., self.duration(135));
+                if self.service.demo && self.hwnd != 0 {
+                    window.set_window_title(tr::demo_title());
+                }
+                if let Some(toast) = &mut self.toast {
+                    if let Some((_, count)) = toast.undo {
+                        toast.text = tr::deleted(count);
+                    } else {
+                        self.toast = None;
+                    }
+                }
+            }
         }
         self.animate_switches(self.motion);
         cx.notify();

@@ -100,6 +100,15 @@ fn isolated_window_lifecycle() -> Result<()> {
     let dir = tempfile::tempdir()?;
     let root = dir.path().to_owned();
     let mode = std::env::var("RLPASTE_PROBE_MODE")?;
+    // The private paste fixture checks an exact, known Chinese sentence.
+    crate::store::Store::open(&root)?.save_settings(&Settings {
+        language: if mode == "paste" {
+            tr::Language::Chinese
+        } else {
+            tr::Language::English
+        },
+        ..Default::default()
+    })?;
     let owner = if mode == "paste" {
         use windows_sys::Win32::System::DataExchange::CountClipboardFormats;
         ensure!(private_station());
@@ -295,7 +304,7 @@ pub(super) async fn probe(handle: WindowHandle<Panel>, cx: &mut AsyncApp) {
         0
     );
     assert_eq!(f32::from_bits(LAST.load(Ordering::Relaxed)), 1.);
-    for x in [164., 220., 317.] {
+    for x in [195., 220., 317.] {
         assert_eq!(hit(hwnd, x, 27.), HTCAPTION);
     }
     for x in [36., 85., 357., 391., 425., 456.] {
@@ -357,6 +366,25 @@ pub(super) async fn probe(handle: WindowHandle<Panel>, cx: &mut AsyncApp) {
         click(hwnd, 425., 26., false, &timer).await;
         assert_eq!(LAST_SCREEN.with(Cell::get), Screen::Settings);
         assert_eq!(hit(hwnd, 126., 26.), HTCAPTION);
+        // Without a shell listener the settings page includes a warning line.
+        let language_y = 76. + 25.;
+        click(hwnd, 443., language_y, false, &timer).await;
+        assert_eq!(
+            handle
+                .update(cx, |p, _, _| p.service.settings.language)
+                .unwrap(),
+            tr::Language::Chinese
+        );
+        assert_eq!(tr::settings(), "设置");
+        click(hwnd, 364., language_y, false, &timer).await;
+        assert_eq!(
+            handle
+                .update(cx, |p, _, _| p.service.settings.language)
+                .unwrap(),
+            tr::Language::English
+        );
+        assert_eq!(tr::settings(), "Settings");
+        eprintln!("Native language switches passed");
         click(hwnd, 26., 26., false, &timer).await;
         assert_eq!(LAST_SCREEN.with(Cell::get), Screen::List);
         click(hwnd, 155., 79., true, &timer).await;

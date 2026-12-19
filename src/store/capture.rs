@@ -29,6 +29,8 @@ pub(super) fn digest(raw: &RawClip, files: &[Option<LocalFile>]) -> [u8; 32] {
     h.finalize().into()
 }
 
+// Keep the storage format stable across locales and older RLPaste versions.
+// Row::display_title and display_detail translate these generated fields.
 pub(super) fn describe(
     raw: &RawClip,
     kind: Kind,
@@ -115,7 +117,7 @@ pub(super) fn describe(
 pub(super) fn search_text(raw: &RawClip, kind: Kind, title: &str, detail: &str) -> String {
     format!(
         "{title}\n{detail}\n{}\n{}\n{}",
-        kind.label(),
+        kind.index_label(),
         raw.text,
         raw.paths.join("\n")
     )
@@ -132,13 +134,13 @@ fn save_file(tx: &Connection, id: i64, path: &str, info: &LocalFile) -> Result<(
         let mut blob = tx.blob_open("main", "attachments", "contents", id, false)?;
         ensure!(
             io::copy(&mut (&mut input).take(info.size), &mut blob)? == info.size,
-            "读取文件不完整"
+            tr::short_read()
         );
         blob.close()?;
     }
     ensure!(
         media::local_file(path).as_ref() == Some(info),
-        "文件在保存期间被改动"
+        tr::file_changed()
     );
     Ok(())
 }
@@ -215,7 +217,7 @@ impl Store {
             raw.bytes() <= MAX_FORMAT_BYTES
                 && raw.text.len() <= MAX_TEXT_BYTES
                 && raw.paths.len() <= MAX_FILES,
-            "剪贴板内容超出大小限制"
+            tr::clip_limit_error()
         );
         if raw.text.is_empty() && (!raw.html.is_empty() || !raw.rtf.is_empty()) {
             if !raw.html.is_empty() {

@@ -90,9 +90,9 @@ impl Panel {
         let bounds = self.film.bounds.clone();
         let playing = self.film.playing.is_some();
         let tip = if playing {
-            "暂停预览"
+            tr::pause_video()
         } else {
-            "静音预览"
+            tr::play_video()
         };
         hstack()
             .flex_shrink_0()

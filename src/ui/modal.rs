@@ -15,24 +15,24 @@ impl Panel {
         let mut items = vec![MenuItem(
             "preview",
             "eye",
-            "预览",
+            tr::preview(),
             "Space",
             Action::Preview(id),
         )];
         if row.editable() {
             let name = if row.kind == Kind::Rich {
-                "编辑为纯文本"
+                tr::edit_plain()
             } else {
-                "编辑内容"
+                tr::edit()
             };
             items.push(MenuItem("edit", "edit", name, "Ctrl+E", Action::Edit(id)));
         }
         if row.openable() {
             let name = match row.kind {
-                Kind::Link => "打开链接",
-                Kind::Text | Kind::Rich => "用文本编辑器打开",
-                _ if row.files > 1 => "选择文件打开…",
-                _ => "用默认应用打开",
+                Kind::Link => tr::open_link(),
+                Kind::Text | Kind::Rich => tr::open_editor(),
+                _ if row.files > 1 => tr::pick_to_open(),
+                _ => tr::open_default(),
             };
             items.push(MenuItem(
                 "open",
@@ -45,7 +45,7 @@ impl Panel {
                 items.push(MenuItem(
                     "open-with",
                     "apps",
-                    "打开方式…",
+                    tr::open_with(),
                     "",
                     Action::Open(id, OpenMode::Choose, None),
                 ));
@@ -55,7 +55,7 @@ impl Panel {
             items.push(MenuItem(
                 "reveal",
                 "folder",
-                "在文件夹中显示",
+                tr::show_in_folder(),
                 "",
                 Action::Open(id, OpenMode::Reveal, None),
             ));
@@ -63,15 +63,15 @@ impl Panel {
         items.push(MenuItem(
             "copy",
             "copy",
-            "仅复制",
+            tr::copy_only(),
             "Ctrl+C",
             Action::Apply(id, PasteMode::Copy),
         ));
         if row.can_plain {
             let name = if row.files > 0 {
-                "粘贴路径"
+                tr::paste_path()
             } else {
-                "以纯文本粘贴"
+                tr::paste_plain()
             };
             items.push(MenuItem(
                 "plain",
@@ -85,9 +85,9 @@ impl Panel {
             "star",
             "star",
             if row.starred {
-                "取消收藏"
+                tr::unfavorite()
             } else {
-                "收藏"
+                tr::favorite()
             },
             "Ctrl+D",
             Action::Star(id),
@@ -96,7 +96,7 @@ impl Panel {
             items.push(MenuItem(
                 "exclude",
                 "skip",
-                "忽略此应用",
+                tr::ignore_app(),
                 "",
                 Action::Exclude(id),
             ));
@@ -104,7 +104,7 @@ impl Panel {
         items.push(MenuItem(
             "delete",
             "trash",
-            "删除记录",
+            tr::delete_clip(),
             "Del",
             Action::Remove(id),
         ));
@@ -243,7 +243,7 @@ impl Panel {
             };
             let available = window.viewport_size() - size(px(2.), px(2.));
             let items = Self::menu_items(row);
-            let width = 215.;
+            let width = if tr::english() { 242. } else { 215. };
             let height = Self::menu_height(row);
             let x = self
                 .menu_anchor
@@ -332,12 +332,15 @@ impl Panel {
                         hstack()
                             .pl(px(8.))
                             .mb(px(6.))
-                            .child(label("选择文件", 14., p.text).font_weight(FontWeight::SEMIBOLD))
+                            .child(
+                                label(tr::choose_file(), 14., p.text)
+                                    .font_weight(FontWeight::SEMIBOLD),
+                            )
                             .child(space())
                             .child(self.icon_button(
                                 "cancel-pick",
                                 "x",
-                                "取消",
+                                tr::cancel(),
                                 Action::Dismiss,
                                 p,
                                 cx,
@@ -349,45 +352,37 @@ impl Panel {
         let stats = &self.page.stats;
         let (title, detail, button, danger) = match modal {
             Modal::Discard => (
-                "放弃修改？",
-                "本次编辑还没有保存，原记录会保留。".into(),
-                "放弃修改",
+                tr::discard_question(),
+                tr::discard_explanation().into(),
+                tr::discard(),
                 true,
             ),
             Modal::Clear => (
-                "清空未收藏记录？",
-                format!(
-                    "将删除 {} 条记录，保留 {} 条收藏。此操作不会清除 Windows 系统剪贴板。",
-                    stats.total - stats.stars,
-                    stats.stars
-                ),
-                "清空",
+                tr::clear_question(),
+                tr::clear_summary(stats.total - stats.stars, stats.stars),
+                tr::clear(),
                 true,
             ),
             Modal::Exclude(id) => (
-                "忽略此应用？",
-                format!(
-                    "以后将跳过来自 {} 的复制内容。已经保存的记录会保留。",
+                tr::ignore_question(),
+                tr::ignore_summary(
                     self.row(id)
                         .map(|r| pretty_source(&r.source))
-                        .unwrap_or_default()
+                        .unwrap_or_default(),
                 ),
-                "忽略",
+                tr::ignore(),
                 false,
             ),
             Modal::Export => (
-                "导出本地备份",
-                format!(
-                    "将保存 {} 条记录和已归档的附件。{} 个文件只包含路径。备份未加密，请存放在可信位置。",
-                    stats.total, stats.references
-                ),
-                "选择位置",
+                tr::export_title(),
+                tr::export_summary(stats.total, stats.references),
+                tr::choose_location(),
                 false,
             ),
             Modal::Import => (
-                "合并本地备份",
-                "仅从可信备份导入历史和收藏，保留当前设置。重复记录会自动合并。".into(),
-                "选择备份",
+                tr::merge_title(),
+                tr::merge_explanation().into(),
+                tr::choose_backup(),
                 false,
             ),
             _ => unreachable!(),
@@ -406,7 +401,7 @@ impl Panel {
                                 .px(px(14.))
                                 .rounded(px(5.))
                                 .hover(|el| el.bg(rgb(p.hover)))
-                                .child(label("取消", 13., p.sub)),
+                                .child(label(tr::cancel(), 13., p.sub)),
                         )
                         .child(self.primary("confirm", button, Action::Confirm, p, danger, cx)),
                 ),

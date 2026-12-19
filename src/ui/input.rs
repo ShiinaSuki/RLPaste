@@ -1,6 +1,7 @@
 //! Single-line UTF-8 search editor. GPUI / Windows IME ranges are UTF-16,
 //! glyph layout uses byte indices, and keyboard movement uses grapheme clusters.
 use super::{Panel, Screen, style::*};
+use crate::i18n as tr;
 use gpui::{prelude::*, *};
 use std::{cell::RefCell, ops::Range, rc::Rc};
 use unicode_segmentation::UnicodeSegmentation;
@@ -155,7 +156,9 @@ impl Panel {
         let placeholder = editor.text.is_empty();
         let text = if placeholder {
             if self.filter == crate::model::Filter::All {
-                "搜索剪贴板".to_owned()
+                tr::search_clipboard().to_owned()
+            } else if tr::english() {
+                format!("Search {}", self.filter.name().to_lowercase())
             } else {
                 format!("搜索{}", self.filter.name())
             }

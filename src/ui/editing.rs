@@ -9,7 +9,7 @@ impl Panel {
         self.modal = None;
         let Some(row) = self.row(id) else { return };
         if !row.editable() {
-            self.toast("此记录可用系统应用打开", None, w, cx);
+            self.toast(tr::open_in_app(), None, w, cx);
             return;
         }
         self.ticket = self.ticket.wrapping_add(1);
@@ -32,7 +32,7 @@ impl Panel {
         self.file_choices.clear();
         let Some(row) = self.row(id) else { return };
         if !row.openable() {
-            self.toast("没有可打开的内容", None, w, cx);
+            self.toast(tr::nothing_to_open(), None, w, cx);
             return;
         }
         self.ticket = self.ticket.wrapping_add(1);
@@ -78,7 +78,7 @@ impl Panel {
             return;
         }
         if draft.input.text.is_empty() {
-            self.toast("请输入内容", None, w, cx);
+            self.toast(tr::enter_text(), None, w, cx);
             return;
         }
         draft.saving = true;
@@ -139,9 +139,9 @@ impl Panel {
         } else {
             self.toast(
                 if saved == id {
-                    "已保存修改"
+                    tr::saved()
                 } else {
-                    "已另存为新记录"
+                    tr::saved_copy()
                 },
                 None,
                 w,
@@ -166,12 +166,7 @@ impl Panel {
             return;
         }
         if !draft.replace(range, text, mark, selection) {
-            self.toast(
-                "无法插入 · 文本上限为 128 KB，不能含空字符",
-                None,
-                window,
-                cx,
-            );
+            self.toast(tr::insert_limit(), None, window, cx);
         } else {
             self.blink = true;
             window.notify_text_input_changed(&self.focus);
@@ -257,9 +252,9 @@ impl Panel {
             return vstack();
         };
         let summary = if draft.source.copy_only {
-            "另存纯文本，保留原记录".to_owned()
+            tr::plain_copy_notice().to_owned()
         } else {
-            format!("{} 字", draft.input.text.chars().count())
+            tr::characters(draft.input.text.chars().count())
         };
         let secondary = |id, name: &'static str, as_copy, paste| {
             self.button(id, Action::Save { as_copy, paste }, cx)
@@ -291,17 +286,17 @@ impl Panel {
                     .child(label(summary, 12., p.muted).truncate())
                     .child(space())
                     .when(!draft.source.copy_only, |el| {
-                        el.child(secondary("save-copy", "另存为新记录", true, false))
+                        el.child(secondary("save-copy", tr::save_copy(), true, false))
                     })
-                    .child(secondary("save-paste", "保存并粘贴", false, true))
+                    .child(secondary("save-paste", tr::save_paste(), false, true))
                     .child(self.primary(
                         "save",
                         if draft.saving {
-                            "保存中…"
+                            tr::saving()
                         } else if draft.source.copy_only {
-                            "另存为文本"
+                            tr::save_text()
                         } else {
-                            "保存"
+                            tr::save()
                         },
                         Action::Save {
                             as_copy: false,

@@ -1,5 +1,6 @@
 //! A small Win32 message loop for the tray, keyboard shortcut and clipboard
 //! notifications. The low level hook only looks at V and modifier state.
+use crate::i18n as tr;
 use crate::{
     clipboard::wide,
     native::{self, Target},
@@ -36,7 +37,7 @@ const CHANGE: u32 = WM_APP + 3;
 const SHORTCUT: u32 = WM_APP + 4;
 const NOTIFY: u32 = WM_APP + 5;
 const QUERY_PANEL: u32 = WM_APP + 6;
-const PANEL_PROTOCOL: isize = 0x524c03;
+const PANEL_PROTOCOL: isize = 0x524c04;
 const HOTKEY_ID: i32 = 41;
 
 pub struct Instance(HANDLE);
@@ -52,7 +53,7 @@ pub fn single_instance(hidden: bool) -> Result<Option<Instance>> {
     loop {
         let guard = unsafe {
             let mutex = CreateMutexW(ptr::null(), 0, w!("Local\\RLPaste.Desktop.1"));
-            ensure!(!mutex.is_null(), "无法创建实例锁");
+            ensure!(!mutex.is_null(), tr::instance_lock());
             let exists = GetLastError() == ERROR_ALREADY_EXISTS;
             let guard = Instance(mutex);
             if !exists {
@@ -97,14 +98,12 @@ pub fn single_instance(hidden: bool) -> Result<Option<Instance>> {
         }
         // Never silently forward a launch of the fix to a frozen older version.
         // Keep that process and any unsaved draft intact until the user exits it.
-        let message = wide(
-            "另一个版本的 RLPaste 仍在运行或暂时没有响应。\n\n请右键任务栏托盘中的 RLPaste 图标，选择「退出 RLPaste」，然后点击「重试」。",
-        );
+        let message = wide(tr::older_instance());
         if unsafe {
             MessageBoxW(
                 ptr::null_mut(),
                 message.as_ptr(),
-                w!("启动新版 RLPaste"),
+                wide(tr::upgrade()).as_ptr(),
                 MB_RETRYCANCEL | MB_ICONINFORMATION | MB_SETFOREGROUND,
             )
         } != IDRETRY
@@ -180,18 +179,18 @@ impl State {
             ..Default::default()
         };
         let status_text = if self.paused.get() {
-            "暂停记录"
+            tr::paused()
         } else if status.listening {
-            "正在记录"
+            tr::recording()
         } else {
-            "监听不可用"
+            tr::listener_down()
         };
         let shortcut = if status.win_v {
             "Win + V"
         } else if status.fallback {
             "Ctrl + Alt + V"
         } else {
-            "单击打开"
+            tr::click_open()
         };
         let tip = wide(&format!("RLPaste · {status_text} · {shortcut}"));
         data.szTip[..tip.len()].copy_from_slice(&tip);
@@ -240,22 +239,22 @@ impl State {
                 menu,
                 MF_STRING,
                 1,
-                wide(&format!("打开剪贴板\t{hotkey}")).as_ptr(),
+                wide(&format!("{}\t{hotkey}", tr::open_history())).as_ptr(),
             );
             AppendMenuW(
                 menu,
                 MF_STRING,
                 2,
                 wide(if self.paused.get() {
-                    "继续记录"
+                    tr::resume()
                 } else {
-                    "暂停记录"
+                    tr::pause()
                 })
                 .as_ptr(),
             );
-            AppendMenuW(menu, MF_STRING, 3, w!("设置"));
+            AppendMenuW(menu, MF_STRING, 3, wide(tr::settings()).as_ptr());
             AppendMenuW(menu, MF_SEPARATOR, 0, ptr::null());
-            AppendMenuW(menu, MF_STRING, 4, w!("退出 RLPaste"));
+            AppendMenuW(menu, MF_STRING, 4, wide(tr::quit_tray()).as_ptr());
             let mut p = POINT::default();
             GetCursorPos(&mut p);
             SetForegroundWindow(self.hwnd);
@@ -300,7 +299,7 @@ impl Listener {
                     let _ = tx.try_send(Err(error));
                 }
             })?;
-        let hwnd = rx.recv().context("无法启动快捷键服务")??;
+        let hwnd = rx.recv().context(tr::shortcut_service())??;
         Ok(Self {
             hwnd,
             thread: Some(handle),
@@ -345,11 +344,11 @@ fn message_loop(
             lpszClassName: CLASS,
             ..Default::default()
         };
-        ensure!(RegisterClassW(&class) != 0, "无法注册消息窗口");
+        ensure!(RegisterClassW(&class) != 0, tr::register_window());
         let hwnd = CreateWindowExW(
             WS_EX_TOOLWINDOW,
             CLASS,
-            w!("RLPaste 服务"),
+            wide(tr::service_window()).as_ptr(),
             WS_POPUP,
             0,
             0,
@@ -360,7 +359,7 @@ fn message_loop(
             instance,
             ptr::null(),
         );
-        ensure!(!hwnd.is_null(), "无法创建消息窗口");
+        ensure!(!hwnd.is_null(), tr::message_window());
         let status = Status {
             fallback: RegisterHotKey(
                 hwnd,

@@ -8,6 +8,7 @@ mod recall;
 mod tests;
 mod transfer;
 
+use crate::i18n as tr;
 use crate::{media, model::*, rich::Rich};
 use anyhow::{Result, ensure};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
@@ -71,8 +72,12 @@ fn configure(db: &Connection) -> Result<()> {
 fn validate(db: &Connection, prefix: &str) -> Result<()> {
     let id: i64 = db.query_row(&format!("PRAGMA {prefix}.application_id"), [], |r| r.get(0))?;
     let version: i64 = db.query_row(&format!("PRAGMA {prefix}.user_version"), [], |r| r.get(0))?;
-    ensure!(id == APP_ID, "不是 RLPaste 备份");
-    ensure!(version == SCHEMA, "不支持这个数据库版本（{version}）");
+    ensure!(id == APP_ID, tr::not_backup());
+    ensure!(
+        version == SCHEMA,
+        "{} ({version})",
+        tr::pick("不支持这个数据库版本", "Unsupported database version")
+    );
     Ok(())
 }
 
@@ -95,7 +100,7 @@ impl Store {
                 [],
                 |r| r.get(0),
             )?;
-            ensure!(n == 0, "数据库属于另一个程序");
+            ensure!(n == 0, tr::foreign_db());
             db.execute_batch("PRAGMA auto_vacuum=INCREMENTAL; BEGIN IMMEDIATE;")?;
             db.pragma_update(None, "application_id", APP_ID)?;
             db.pragma_update(None, "user_version", SCHEMA)?;
@@ -174,7 +179,14 @@ impl Store {
             Filter::Videos => "kind=4",
             Filter::Files => "kind=5",
         };
-        let mut sql = format!("SELECT id,kind,title,detail,source,copied,starred,has_thumb,can_plain,nfiles,archived,bytes,copies
+        // v1 uses two literal placeholders for whitespace-only text. Only look
+        // up the body for those ambiguous titles so a user who copied the
+        // exact same words still sees their own text in every language.
+        let mut sql = format!("SELECT id,kind,
+            CASE WHEN kind IN (0,1) AND title IN ('空白文本','富文本片段')
+                 AND EXISTS(SELECT 1 FROM bodies WHERE entry=entries.id AND instr(text,entries.title)=0)
+                 THEN '' ELSE title END,
+            detail,source,copied,starred,has_thumb,can_plain,nfiles,archived,bytes,copies
             FROM entries WHERE removed IS NULL AND {predicate}");
         let terms = query
             .text
@@ -182,8 +194,20 @@ impl Store {
             .take(8)
             .map(str::to_lowercase)
             .collect::<Vec<_>>();
-        for i in 1..=terms.len() {
-            sql.push_str(&format!(" AND (instr(lower(source),?{i}) OR EXISTS(SELECT 1 FROM searchable WHERE entry=entries.id AND instr(content,?{i})))"));
+        for (index, term) in terms.iter().enumerate() {
+            let i = index + 1;
+            // English type names also find pre-0.1.4 clips without rebuilding
+            // existing databases or changing what a search means on switch.
+            let kind = match term.as_str() {
+                "text" => "kind IN (0,1) OR ",
+                "rich" => "kind=1 OR ",
+                "link" | "links" => "kind=2 OR ",
+                "image" | "images" => "kind=3 OR ",
+                "video" | "videos" => "kind=4 OR ",
+                "file" | "files" => "kind=5 OR ",
+                _ => "",
+            };
+            sql.push_str(&format!(" AND ({kind}instr(lower(source),?{i}) OR EXISTS(SELECT 1 FROM searchable WHERE entry=entries.id AND instr(content,?{i})))"));
         }
         sql.push_str(" ORDER BY copied DESC,id DESC");
         let mut stmt = self.db.prepare_cached(&sql)?;

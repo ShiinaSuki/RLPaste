@@ -41,6 +41,10 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Result<Self> {
+        Self::localized(tr::Language::Chinese)
+    }
+
+    fn localized(language: tr::Language) -> Result<Self> {
         let folder = std::env::var_os("RLPASTE_RENDER_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("target/ui-check"));
@@ -53,6 +57,10 @@ impl Fixture {
         cx.update(|app| load_fonts(app));
         let dir = tempfile::tempdir()?;
         let root = dir.path().to_owned();
+        Store::open(&root)?.save_settings(&Settings {
+            language,
+            ..Default::default()
+        })?;
         let (service, rx) = Service::start(&root, Some(dir), true)?;
         let reader = Store::reader(&root)?;
         let handle = cx.open_window(size(px(WIDTH), px(HEIGHT)), move |window, cx| {
@@ -282,11 +290,11 @@ fn click_preferences_are_independent_and_persist_after_exit() -> Result<()> {
         })
     };
     assert_eq!(preferences(&f)?, (ClickAction::Paste, true));
-    f.click(450., 153.)?;
+    f.click(450., 176.)?;
     assert_eq!(preferences(&f)?, (ClickAction::Paste, false));
-    f.click(404., 117.)?;
+    f.click(404., 142.)?;
     assert_eq!(preferences(&f)?, (ClickAction::Copy, false));
-    f.click(453., 117.)?;
+    f.click(453., 142.)?;
     assert_eq!(preferences(&f)?, (ClickAction::Preview, false));
     f.click(27., 27.)?;
     f.settle(|p| p.screen == Screen::List)?;
@@ -348,6 +356,185 @@ fn single_click_and_scoped_controls() -> Result<()> {
     f.settle(|p| p.filter == Filter::Stars && p.ready())?;
     f.click(425., 26.)?;
     f.settle(|p| p.screen == Screen::Settings)?;
+    Ok(())
+}
+
+#[test]
+fn language_switch_is_live_and_persistent() -> Result<()> {
+    if run_separately("language_switch_is_live_and_persistent")? {
+        return Ok(());
+    }
+    use tr::Language;
+    let mut f = Fixture::new()?;
+    let (root, clips) = f
+        .handle
+        .read_with(&f.cx, |p, _| (p.service.root.clone(), p.page.rows.clone()))?;
+    let settings = |f: &Fixture| f.handle.read_with(&f.cx, |p, _| p.service.settings.clone());
+    let first = clips[0].id;
+    let expected = Store::reader(&root)?.recall(first, false)?.text;
+    assert_eq!(tr::settings(), "设置");
+    f.change(|p, w, cx| p.replace_text_in_range(None, "rust", w, cx))?;
+    f.settle(|p| p.ready() && p.page.rows.len() == 1)?;
+    f.press("ctrl-,")?;
+    f.settle(|p| p.screen == Screen::Settings)?;
+    for scale in [1., 1.25, 1.5, 2.] {
+        f.cx.simulate_window_scale_factor_change(f.handle.into(), scale);
+        f.draw()?;
+        assert_eq!(settings(&f)?.language, Language::Chinese);
+        f.click(364., 76.)?;
+        assert_eq!(settings(&f)?.language, Language::English);
+        assert_eq!(tr::settings(), "Settings");
+        assert!(
+            f.handle
+                .read_with(&f.cx, |p, _| p.shown && p.screen == Screen::Settings)?
+        );
+        assert_eq!(tr::copies(1), "Copied once");
+        assert_eq!(tr::copies(2), "Copied 2 times");
+        assert_eq!(tr::deleted(1), "Deleted 1 clip");
+        assert_eq!(tr::characters(1), "1 character");
+        assert_eq!(age(0, 180_000), "3m ago");
+        assert_eq!(crate::clipboard::pretty_source("explorer"), "File Explorer");
+        assert_eq!(clips[0].display_title(), expected);
+        assert!(clips[2].display_title().starts_with("Image"));
+        assert!(clips[3].display_detail().starts_with("Rich text"));
+        assert!(
+            native::PasteFailure::Focus
+                .message()
+                .contains("Click the field")
+        );
+        f.click(285., 76.)?;
+        assert_eq!(settings(&f)?.language, Language::System);
+        f.click(443., 76.)?;
+        assert_eq!(settings(&f)?.language, Language::Chinese);
+        assert_eq!(tr::settings(), "设置");
+        assert_eq!(clips[2].display_title(), clips[2].title);
+        assert_eq!(clips[3].display_detail(), clips[3].detail);
+    }
+    f.click(364., 76.)?;
+    f.press("escape")?;
+    f.settle(|p| p.screen == Screen::List && p.input.text == "rust" && p.page.rows.len() == 1)?;
+    f.change(|p, _, _| p.service.shutdown())?;
+    let saved = Store::reader(&root)?.settings()?;
+    assert_eq!(
+        saved,
+        Settings {
+            language: Language::English,
+            ..Default::default()
+        }
+    );
+    Language::Chinese.activate();
+    // Reopen the same database with the clipboard listener disabled.
+    let (mut reopened, _) = Service::start(&root, Some(tempfile::tempdir()?), false)?;
+    assert_eq!(tr::settings(), "Settings");
+    assert_eq!(reopened.settings, saved);
+    assert_eq!(reopened.initial.rows.len(), clips.len());
+    assert_eq!(Store::reader(&root)?.recall(first, false)?.text, expected);
+    reopened.shutdown();
+    Ok(())
+}
+
+#[test]
+fn english_panels() -> Result<()> {
+    if run_separately("english_panels")? {
+        return Ok(());
+    }
+    let mut f = Fixture::localized(tr::Language::English)?;
+    f.folder.push("en");
+    std::fs::create_dir_all(&f.folder)?;
+    f.save("history")?;
+    f.act(Action::Theme(Theme::Light))?;
+    f.save("light")?;
+    f.act(Action::Theme(Theme::Dark))?;
+    f.act(Action::Filters)?;
+    f.save("filters")?;
+    f.act(Action::Dismiss)?;
+    f.press("ctrl-,")?;
+    f.save("settings")?;
+    f.act(Action::Storage)?;
+    f.save("storage")?;
+    for (action, name) in [
+        (Action::Export, "export"),
+        (Action::Merge, "merge"),
+        (Action::Clear, "clear"),
+    ] {
+        f.act(action)?;
+        f.save(name)?;
+        f.press("escape")?;
+    }
+    f.act(Action::Back)?;
+    f.act(Action::Exclusions)?;
+    f.save("ignored")?;
+    f.act(Action::Back)?;
+    f.press("f1")?;
+    f.save("shortcuts")?;
+    f.press("escape")?;
+    f.press("escape")?;
+    let (root, items) = f
+        .handle
+        .read_with(&f.cx, |p, _| (p.service.root.clone(), p.page.rows.clone()))?;
+    assert_eq!(items[0].title, "Meet at the café on Friday at 3 PM.");
+    for (i, name) in [(0, "text"), (1, "link"), (3, "rich"), (4, "video")] {
+        f.act(Action::Preview(items[i].id))?;
+        f.settle(|p| p.preview.is_some())?;
+        if i == 4 {
+            f.settle(|p| p.film.duration > 0.)?;
+        }
+        f.save(name)?;
+        f.act(Action::Back)?;
+    }
+    f.act(Action::Edit(items[3].id))?;
+    f.settle(|p| p.draft.is_some())?;
+    f.save("editor-rich")?;
+    f.press("escape")?;
+    f.settle(|p| p.screen == Screen::List)?;
+    f.mouse_button(185., 80., MouseButton::Right)?;
+    f.save("context-text")?;
+    f.click(230., 134.)?;
+    f.settle(|p| p.screen == Screen::Edit)?;
+    f.press("ctrl-a")?;
+    f.change(|p, w, cx| {
+        p.replace_text_in_range(
+            None,
+            "Meet at the café on Friday at 4:30 PM.\nBring the camera and batteries.",
+            w,
+            cx,
+        )
+    })?;
+    f.save("editor")?;
+    f.press("escape")?;
+    f.save("discard")?;
+    f.act(Action::Confirm)?;
+    f.change(|p, w, cx| p.replace_text_in_range(None, "rust", w, cx))?;
+    f.settle(|p| p.ready() && p.page.rows.len() == 1)?;
+    f.save("search")?;
+    f.act(Action::ClearSearch)?;
+    f.settle(|p| p.ready() && p.page.rows.len() == items.len())?;
+    let paths = ["Spring photo trip.md", "Sunset on the coast.mp4"]
+        .map(|n| root.join(n).to_string_lossy().into_owned());
+    f.change(|p, _, _| {
+        p.service.send(Command::Capture(
+            Box::new(RawClip {
+                paths: paths.to_vec(),
+                ..Default::default()
+            }),
+            "Explorer".into(),
+            now() + 100,
+        ))
+    })?;
+    f.settle(|p| p.page.rows.first().is_some_and(|r| r.files == 2))?;
+    assert_eq!(
+        f.handle
+            .read_with(&f.cx, |p, _| p.page.rows[0].display_title().into_owned())?,
+        "Spring photo trip.md + 1 more"
+    );
+    f.mouse_button(199., 80., MouseButton::Right)?;
+    f.save("context-file")?;
+    f.click(248., 136.)?;
+    f.settle(|p| matches!(p.modal, Some(Modal::PickFile(_, OpenMode::Default))))?;
+    assert_eq!(
+        f.handle.read_with(&f.cx, |p, _| p.file_choices.clone())?,
+        paths.to_vec()
+    );
     Ok(())
 }
 
@@ -468,7 +655,15 @@ fn motion_replay() -> Result<()> {
         process::{Command, Stdio},
     };
     let file = std::env::var_os("RLPASTE_MOTION_FILE");
-    let mut f = Fixture::new()?;
+    let english = std::env::var("RLPASTE_MOTION_LANGUAGE").as_deref() == Ok("en");
+    let mut f = Fixture::localized(if english {
+        tr::Language::English
+    } else {
+        tr::Language::Chinese
+    })?;
+    let time_range = if english { 30..31 } else { 4..6 };
+    let new_time = tr::pick("四点半", "4:30");
+    let reminder = tr::pick("请带上相机和电池。", "Bring the camera and batteries.");
     let mut ffmpeg = if let Some(file) = file {
         Some(
             Command::new("ffmpeg")
@@ -539,12 +734,12 @@ fn motion_replay() -> Result<()> {
                 f.click(229., 134.)?;
                 f.settle(|p| p.screen == Screen::Edit)?;
             }
-            467 => f.change(|p, w, cx| p.set_selected_text_range(4..6, w, cx))?,
-            493 => f.change(|p, w, cx| p.replace_text_in_range(None, "四点半", w, cx))?,
+            467 => f.change(|p, w, cx| p.set_selected_text_range(time_range.clone(), w, cx))?,
+            493 => f.change(|p, w, cx| p.replace_text_in_range(None, new_time, w, cx))?,
             515 => f.press("ctrl-end")?,
             516 => f.press("enter")?,
-            523..=532 => {
-                let ch = "请带上相机和电池。".chars().nth(i - 523);
+            523..=558 => {
+                let ch = reminder.chars().nth(i - 523);
                 if let Some(ch) = ch {
                     f.change(|p, w, cx| p.replace_text_in_range(None, &ch.to_string(), w, cx))?;
                 }
@@ -552,7 +747,10 @@ fn motion_replay() -> Result<()> {
             582 => {
                 f.press("ctrl-s")?;
                 f.settle(|p| {
-                    p.draft.is_none() && p.current().is_some_and(|r| r.title.contains("相机和电池"))
+                    p.draft.is_none()
+                        && p.current().is_some_and(|r| {
+                            r.title.contains(reminder) && r.title.contains(new_time)
+                        })
                 })?;
             }
             664 => f.act(Action::Close)?,

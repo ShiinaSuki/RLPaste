@@ -11,7 +11,7 @@ impl Panel {
         let time = chrono::DateTime::from_timestamp_millis(row.copied)
             .map(|d| {
                 d.with_timezone(&chrono::Local)
-                    .format("%m 月 %d 日  %H:%M")
+                    .format(tr::date_pattern())
                     .to_string()
             })
             .unwrap_or_default();
@@ -47,7 +47,7 @@ impl Panel {
                                 .truncate(),
                             )
                             .child(label(
-                                format!("{time}    ·    复制 {} 次", row.copies),
+                                format!("{time}    ·    {}", tr::copies(row.copies)),
                                 11.5,
                                 p.muted,
                             )),
@@ -56,7 +56,7 @@ impl Panel {
                         el.child(self.icon_button(
                             "detail-edit",
                             "edit",
-                            "编辑内容  Ctrl + E",
+                            tr::edit_hint(),
                             Action::Edit(id),
                             p,
                             cx,
@@ -66,7 +66,7 @@ impl Panel {
                         el.child(self.icon_button(
                             "detail-open",
                             "external",
-                            "用系统应用打开  Ctrl + O",
+                            tr::open_hint(),
                             Action::Open(id, OpenMode::Default, None),
                             p,
                             cx,
@@ -75,7 +75,11 @@ impl Panel {
                     .child(self.icon_button(
                         "detail-star",
                         if row.starred { "starred" } else { "star" },
-                        "收藏  Ctrl + D",
+                        if row.starred {
+                            tr::unfavorite()
+                        } else {
+                            tr::favorite_hint()
+                        },
                         Action::Star(id),
                         p,
                         cx,
@@ -83,7 +87,7 @@ impl Panel {
                     .child(self.icon_button(
                         "detail-more",
                         "more",
-                        "更多操作",
+                        tr::more(),
                         Action::More(id),
                         p,
                         cx,
@@ -161,13 +165,15 @@ impl Panel {
                 );
             }
             if info.truncated {
-                content = content.child(label("预览已截断，粘贴仍保留完整内容", 12., p.muted));
+                content = content.child(label(tr::truncated(), 12., p.muted));
             }
             if row.files > 0 {
                 let archived = if row.archived == row.files {
-                    "已保存文件副本".to_owned()
+                    tr::archived().to_owned()
                 } else if row.archived == 0 {
-                    "仅保存路径，粘贴需要原文件".into()
+                    tr::paths_only().into()
+                } else if tr::english() {
+                    format!("{} of {} files archived", row.archived, row.files)
                 } else {
                     format!("已保存 {} / {} 份文件副本", row.archived, row.files)
                 };
@@ -201,7 +207,7 @@ impl Panel {
                     .child(label(format_size(row.bytes), 11.5, p.muted)),
             );
         } else {
-            page = page.child(content.child(label("正在读取…", 13., p.muted)));
+            page = page.child(content.child(label(tr::loading(), 13., p.muted)));
         }
         page.child(
             hstack()
@@ -211,7 +217,7 @@ impl Panel {
                 .child(self.icon_button(
                     "detail-delete",
                     "trash",
-                    "删除  Delete",
+                    tr::delete_hint(),
                     Action::Remove(id),
                     p,
                     cx,
@@ -226,9 +232,9 @@ impl Panel {
                             .hover(|el| el.bg(rgb(p.hover)))
                             .child(label(
                                 if row.files > 0 {
-                                    "粘贴路径"
+                                    tr::paste_path()
                                 } else {
-                                    "纯文本粘贴"
+                                    tr::plain()
                                 },
                                 12.5,
                                 p.sub,
@@ -244,11 +250,11 @@ impl Panel {
                         .hover(|el| el.bg(rgb(p.hover)))
                         .gap(px(6.))
                         .child(glyph("copy", 14., p.text))
-                        .child(label("复制", 13., p.text)),
+                        .child(label(tr::copy(), 13., p.text)),
                 )
                 .child(self.primary(
                     "detail-paste",
-                    "粘贴",
+                    tr::paste(),
                     Action::Apply(id, PasteMode::Paste),
                     p,
                     false,

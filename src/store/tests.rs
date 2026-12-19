@@ -15,6 +15,91 @@ fn put(db: &mut Store, s: &str, at: i64) -> i64 {
 }
 
 #[test]
+fn language_upgrades_and_backup_merge_preserve_preferences_and_content() -> Result<()> {
+    use crate::i18n::Language;
+    let old_dir = tempdir()?;
+    let mut old = Store::open(old_dir.path())?;
+    old.db.execute("INSERT INTO preferences VALUES('settings', ?1)",
+        [r#"{"theme":"Light","take_win_v":false,"click_action":"Copy","close_after_paste":false,"history_limit":5000}"#])?;
+    let mut settings = old.settings()?;
+    assert_eq!(settings.language, Language::System);
+    assert_eq!(settings.theme, Theme::Light);
+    assert_eq!(settings.click_action, ClickAction::Copy);
+    assert!(!settings.take_win_v && !settings.close_after_paste);
+    assert_eq!(settings.history_limit, 5000);
+    let literal = "空白文本";
+    let id = put(&mut old, literal, 1);
+    old.star(id)?;
+    let blank_id = put(&mut old, "    ", 2);
+    let rich_id = old
+        .capture(
+            RawClip {
+                html: b"<b>ok</b>".to_vec(),
+                ..text("富文本片段")
+            },
+            "Word",
+            3,
+            &settings,
+        )?
+        .unwrap();
+    let file = old_dir.path().join("图片   holiday.png");
+    std::fs::write(
+        &file,
+        include_bytes!(concat!(env!("OUT_DIR"), "/coast.png")),
+    )?;
+    let file_id = old
+        .capture(
+            RawClip {
+                paths: vec![file.to_string_lossy().into_owned()],
+                ..Default::default()
+            },
+            "explorer",
+            4,
+            &settings,
+        )?
+        .unwrap();
+    let before = old.page(Query::default())?;
+    let row = |id| before.rows.iter().find(|r| r.id == id).unwrap();
+    assert_eq!(row(id).display_title(), literal);
+    assert_eq!(row(rich_id).display_title(), "富文本片段");
+    assert_eq!(row(file_id).display_title(), "图片   holiday.png");
+    assert!(row(blank_id).title.is_empty());
+    for query in ["images", "图片", "EXPLORER image"] {
+        let matches = old.page(Query {
+            text: query.to_owned(),
+            ..Default::default()
+        })?;
+        assert_eq!(matches.rows.len(), 1);
+        assert_eq!(matches.rows[0].id, file_id);
+    }
+    settings.language = Language::English;
+    old.save_settings(&settings)?;
+    assert_eq!(Store::reader(old_dir.path())?.settings()?, settings);
+    assert_eq!(old.recall(id, false)?.text, literal);
+    assert_eq!(old.recall(blank_id, false)?.text, "    ");
+    let backup = old_dir.path().join("history.rlpaste");
+    old.export(&backup)?;
+    let new_dir = tempdir()?;
+    let mut new = Store::open(new_dir.path())?;
+    let local = Settings {
+        language: Language::Chinese,
+        ..Default::default()
+    };
+    new.save_settings(&local)?;
+    assert_eq!(new.import(&backup)?, 4);
+    assert_eq!(new.settings()?, local);
+    let imported = new.page(Query::default())?;
+    assert_eq!(imported.stats.stars, 1);
+    assert_eq!(imported.stats.total, 4);
+    assert_eq!(
+        new.recall(imported.rows.iter().find(|r| r.starred).unwrap().id, false)?
+            .text,
+        literal
+    );
+    Ok(())
+}
+
+#[test]
 fn dedup_without_losing_formats_search_and_favorites() -> Result<()> {
     let dir = tempdir()?;
     let mut db = Store::open(dir.path())?;

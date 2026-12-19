@@ -44,7 +44,7 @@ impl Store {
         let parts = self.parts(id)?;
         let mut formats = vec![];
         if !body.text.is_empty() {
-            formats.push("文本");
+            formats.push(tr::texts());
         }
         if !body.html.is_empty() {
             formats.push("HTML");
@@ -59,7 +59,7 @@ impl Store {
             formats.push(if body.dib_v5 { "DIB V5" } else { "DIB" });
         }
         if !parts.is_empty() {
-            formats.push("文件");
+            formats.push(tr::files());
         }
         let mut rich = Rich::default();
         if kind == Kind::Rich {
@@ -117,17 +117,17 @@ impl Store {
             .blob_open("main", "attachments", "contents", part.rowid, true)?;
         ensure!(
             io::copy(&mut reader, &mut f)? == part.size,
-            "文件副本不完整"
+            tr::incomplete_file()
         );
         f.flush()?;
         Ok(())
     }
 
     pub fn open_movie(&self, id: i64) -> Result<MovieSession> {
-        let part = self.parts(id)?.into_iter().next().context("视频不可用")?;
+        let part = self.parts(id)?.into_iter().next().context(tr::no_video())?;
         ensure!(
             Kind::for_paths(std::slice::from_ref(&part.path)) == Kind::Video,
-            "不是视频"
+            tr::not_video()
         );
         let local = media::local_file(&part.path);
         if local.is_some_and(|v| {
@@ -138,15 +138,15 @@ impl Store {
                 _extraction: None,
             });
         }
-        ensure!(part.archived, "仅保存了原文件路径");
+        ensure!(part.archived, tr::path_saved());
         let temp = Builder::new().prefix("preview-").tempdir_in(&self.root)?;
         let ext = Path::new(&part.path)
             .extension()
             .and_then(|ext| ext.to_str())
-            .context("视频格式无效")?;
+            .context(tr::bad_video())?;
         let target = temp.path().join(format!("video.{ext}"));
         self.extract_into(&part, &target)?;
-        let movie = media::Movie::open(target.to_str().context("无效路径")?)?;
+        let movie = media::Movie::open(target.to_str().context(tr::bad_path())?)?;
         Ok(MovieSession {
             movie,
             _extraction: Some(temp),
@@ -157,12 +157,12 @@ impl Store {
     /// have edited a previous export. Do not overwrite or delete those edits.
     pub(super) fn materialize(&self, entry: i64, part: &Part) -> Result<PathBuf> {
         let leaf = name(&part.path);
-        ensure!(media::safe_leaf(leaf), "无效的文件名");
+        ensure!(media::safe_leaf(leaf), tr::bad_name());
         let base = self.root.join("Restored");
         fs::create_dir_all(&base)?;
         ensure!(
             media::file_for_open(&base.to_string_lossy()).is_some_and(|f| !f.regular),
-            "恢复目录无效"
+            tr::bad_restore()
         );
         for suffix in 0..1000 {
             let dir = base.join(format!("{entry}-{}-{suffix}", part.rowid));
@@ -175,7 +175,7 @@ impl Store {
                             .blob_open("main", "attachments", "contents", part.rowid, true)?;
                     ensure!(
                         io::copy(&mut reader, &mut staging)? == part.size,
-                        "文件副本不完整"
+                        tr::incomplete_file()
                     );
                     staging.flush()?;
                     staging.persist_noclobber(&target)?;
@@ -199,7 +199,7 @@ impl Store {
                 Err(e) => return Err(e.into()),
             }
         }
-        bail!("找不到可用的恢复路径")
+        bail!(tr::no_restore_path())
     }
 
     fn matches_file(&self, part: &Part, target: &Path) -> Result<bool> {
@@ -237,7 +237,7 @@ impl Store {
                     .collect::<Vec<_>>()
                     .join("\r\n");
             }
-            ensure!(!text.is_empty(), "这条记录没有纯文本");
+            ensure!(!text.is_empty(), tr::plain_missing());
             return Ok(RawClip {
                 text,
                 ..Default::default()
@@ -249,7 +249,7 @@ impl Store {
                 .is_some_and(|f| f.size == part.size && f.modified == part.modified);
             if unchanged || !part.archived {
                 if !part.archived && !Path::new(&part.path).try_exists().unwrap_or(false) {
-                    bail!("找不到原文件，仅保存了路径");
+                    bail!(tr::file_path_only());
                 }
                 raw.paths.push(part.path);
                 continue;

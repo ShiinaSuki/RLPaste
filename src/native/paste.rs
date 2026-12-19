@@ -46,18 +46,18 @@ impl PasteFailure {
 
     pub fn message(self) -> &'static str {
         match self {
-            Self::NoTarget => "未识别到输入窗口。内容已复制，请在输入框按 Ctrl + V。",
-            Self::Closed => "原窗口已关闭或最小化。内容已复制。",
-            Self::Switched => "当前窗口已切换。为避免粘贴到其他应用，已仅复制。",
-            Self::Foreground => "未能切回原窗口。请在原输入框按 Ctrl + V。",
-            Self::Focus => "原输入框未恢复焦点。内容已复制，请点击输入框后按 Ctrl + V。",
-            Self::Keys => "快捷键仍被按住。请松开按键后按 Ctrl + V。",
-            Self::Replaced => "剪贴板已被其他内容替换，已取消粘贴。请重新选择记录。",
-            Self::ClipboardBusy => "其他应用正在使用剪贴板，请稍后重试。",
-            Self::Rejected => "Windows 未接受粘贴请求。请在目标窗口按 Ctrl + V。",
-            Self::ReadOnly => "输入框只读或已禁用。内容已复制。",
-            Self::UnknownDelivery => "输入框没有及时响应，请先检查内容是否已粘贴。",
-            Self::Cancelled => "已取消粘贴",
+            Self::NoTarget => tr::no_target(),
+            Self::Closed => tr::target_closed(),
+            Self::Switched => tr::switched(),
+            Self::Foreground => tr::foreground(),
+            Self::Focus => tr::focus(),
+            Self::Keys => tr::keys_held(),
+            Self::Replaced => tr::replaced(),
+            Self::ClipboardBusy => tr::clipboard_in_use(),
+            Self::Rejected => tr::rejected(),
+            Self::ReadOnly => tr::readonly(),
+            Self::UnknownDelivery => tr::delivery_timeout(),
+            Self::Cancelled => tr::cancelled(),
         }
     }
 }

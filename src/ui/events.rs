@@ -4,7 +4,7 @@ impl Panel {
     pub(super) fn toast(
         &mut self,
         text: impl Into<String>,
-        undo: Option<i64>,
+        undo: Option<(i64, usize)>,
         window: &Window,
         cx: &mut Context<Self>,
     ) {
@@ -54,13 +54,13 @@ impl Panel {
             Event::Shell(status) => {
                 self.status = status;
                 if !status.listening {
-                    self.toast("监听未启动，请重新打开 RLPaste", None, window, cx);
+                    self.toast(tr::restart_listener(), None, window, cx);
                 } else if self.service.settings.take_win_v && !status.win_v {
                     self.toast(
                         if status.fallback {
-                            "Win + V 不可用，可按 Ctrl + Alt + V"
+                            tr::use_fallback()
                         } else {
-                            "快捷键不可用，可从托盘打开"
+                            tr::use_tray()
                         },
                         None,
                         window,
@@ -114,7 +114,7 @@ impl Panel {
             }
             Event::Removed(token, count) => {
                 if count > 0 {
-                    self.toast(format!("已删除 {count} 条记录"), Some(token), window, cx);
+                    self.toast(tr::deleted(count), Some((token, count)), window, cx);
                 }
             }
             Event::Preview(id, result) => {
@@ -193,7 +193,7 @@ impl Panel {
                 match result {
                     Ok(true) if !self.pinned => self.close(false, None, window, cx),
                     Ok(false) if self.service.demo => {
-                        self.toast("演示模式不会启动外部应用", None, window, cx)
+                        self.toast(tr::demo_external(), None, window, cx)
                     }
                     Err(e) => self.toast(e.to_string(), None, window, cx),
                     _ => {}
@@ -207,11 +207,9 @@ impl Panel {
                 match result {
                     Err(e) => self.toast(e.to_string(), None, window, cx),
                     Ok(_) if self.service.demo && self.hwnd != 0 => {
-                        self.toast("演示模式不会改动系统剪贴板", None, window, cx)
+                        self.toast(tr::demo_clipboard(), None, window, cx)
                     }
-                    Ok(_) if mode == PasteMode::Copy => {
-                        self.toast("已复制到剪贴板", None, window, cx)
-                    }
+                    Ok(_) if mode == PasteMode::Copy => self.toast(tr::copied(), None, window, cx),
                     Ok(publication) => self.close(true, Some(publication), window, cx),
                 }
             }
@@ -228,7 +226,9 @@ impl Panel {
                 match result {
                     Ok(Some(msg)) => self.toast(msg, None, window, cx),
                     Ok(None) => {}
-                    Err(e) => self.toast(format!("操作失败 · {e}"), None, window, cx),
+                    Err(e) => {
+                        self.toast(format!("{} · {e}", tr::action_failed()), None, window, cx)
+                    }
                 }
             }
         }

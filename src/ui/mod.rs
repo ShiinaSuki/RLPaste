@@ -15,6 +15,7 @@ mod style;
 mod video;
 #[cfg(all(test, private_window_test))]
 mod windows_tests;
+use crate::i18n as tr;
 use crate::native::{HEIGHT, WIDTH};
 
 use crate::{
@@ -93,6 +94,7 @@ enum Action {
     ToggleFollow,
     PlainDefault,
     Theme(Theme),
+    Language(crate::i18n::Language),
     FileLimit(usize),
     HistoryLimit(usize),
     Folder,
@@ -108,7 +110,7 @@ enum Action {
 
 struct Toast {
     text: String,
-    undo: Option<i64>,
+    undo: Option<(i64, usize)>,
     started: Instant,
     ttl: Duration,
 }
@@ -131,6 +133,7 @@ pub struct Panel {
     menu_index: Option<usize>,
     file_scroll: ScrollHandle,
     switches: [Tween; 7],
+    language_fade: Tween,
     input: Editor,
     draft: Option<draft::Draft>,
     file_choices: Vec<String>,
@@ -188,7 +191,7 @@ pub fn run(service: Service, rx: async_channel::Receiver<Event>, hidden: bool) {
         };
         let task = cx.open_window(options, move |window, cx| {
             window.set_window_title(if service.demo {
-                "RLPaste · 演示"
+                tr::demo_title()
             } else {
                 "RLPaste"
             });
@@ -214,9 +217,9 @@ pub fn run(service: Service, rx: async_channel::Receiver<Event>, hidden: bool) {
             }
             Err(e) => {
                 #[cfg(not(test))]
-                native::error_dialog(&format!("无法创建窗口\n{e:#}"));
+                native::error_dialog(&format!("{}\n{e:#}", tr::window_error()));
                 #[cfg(test)]
-                eprintln!("window error {e:#}");
+                eprintln!("{} {e:#}", tr::window_error());
                 cx.update(|cx| cx.quit());
             }
         })
@@ -255,6 +258,7 @@ impl Panel {
             menu_index: None,
             file_scroll: ScrollHandle::new(),
             switches: [Tween::at(0.); 7],
+            language_fade: Tween::at(1.),
             input: Editor::default(),
             draft: None,
             file_choices: Vec::new(),
@@ -456,12 +460,12 @@ impl Panel {
             return self.search_bar(p, cx);
         }
         let title = match self.screen {
-            Screen::Detail => "内容预览",
-            Screen::Edit => "编辑内容",
-            Screen::Settings => "设置",
-            Screen::Storage => "数据与迁移",
-            Screen::Shortcuts => "快捷键",
-            Screen::Exclusions => "忽略的应用",
+            Screen::Detail => tr::preview_title(),
+            Screen::Edit => tr::edit(),
+            Screen::Settings => tr::settings(),
+            Screen::Storage => tr::storage(),
+            Screen::Shortcuts => tr::shortcuts(),
+            Screen::Exclusions => tr::ignored_apps(),
             Screen::List => unreachable!(),
         };
         hstack()
@@ -472,7 +476,7 @@ impl Panel {
             .gap(px(4.))
             .border_b_1()
             .border_color(rgb(p.line))
-            .child(self.icon_button("back", "back", "返回  Esc", Action::Back, p, cx))
+            .child(self.icon_button("back", "back", tr::back_hint(), Action::Back, p, cx))
             .child(
                 self.drag_area(
                     hstack()
@@ -484,11 +488,11 @@ impl Panel {
             )
             .when(self.screen == Screen::Detail, |el| {
                 el.child(
-                    self.icon_button("prev", "left", "上一条  ↑", Action::Previous, p, cx)
+                    self.icon_button("prev", "left", tr::prev_hint(), Action::Previous, p, cx)
                         .when(self.index == 0, |e| e.opacity(0.35)),
                 )
                 .child(
-                    self.icon_button("next", "right", "下一条  ↓", Action::Next, p, cx)
+                    self.icon_button("next", "right", tr::next_hint(), Action::Next, p, cx)
                         .when(self.index + 1 >= self.page.rows.len(), |e| e.opacity(0.35)),
                 )
             })
@@ -497,7 +501,7 @@ impl Panel {
                     self.icon_button(
                         "edit-undo",
                         "undo",
-                        "撤销  Ctrl + Z",
+                        tr::undo_hint(),
                         Action::History(false),
                         p,
                         cx,
@@ -511,7 +515,7 @@ impl Panel {
                     self.icon_button(
                         "edit-redo",
                         "redo",
-                        "重做  Ctrl + Y",
+                        tr::redo_hint(),
                         Action::History(true),
                         p,
                         cx,
@@ -523,9 +527,9 @@ impl Panel {
                 )
             })
             .when(self.screen == Screen::Settings, |el| {
-                el.child(self.icon_button("help", "keyboard", "快捷键  F1", Action::Help, p, cx))
+                el.child(self.icon_button("help", "keyboard", tr::help_hint(), Action::Help, p, cx))
             })
-            .child(self.icon_button("close", "x", "关闭  Esc", Action::Close, p, cx))
+            .child(self.icon_button("close", "x", tr::close_hint(), Action::Close, p, cx))
     }
 }
 
@@ -551,6 +555,7 @@ impl Render for Panel {
             self.over,
             self.selection,
             self.modal_fade,
+            self.language_fade,
         ]
         .iter()
         .any(Tween::running)
@@ -639,7 +644,7 @@ impl Render for Panel {
                                     self.button("undo", Action::Undo, cx)
                                         .gap(px(4.))
                                         .child(glyph("undo", 14., p.accent))
-                                        .child(label("撤销", 12., p.accent)),
+                                        .child(label(tr::undo(), 12., p.accent)),
                                 )
                             }),
                     ),

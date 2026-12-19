@@ -4,22 +4,22 @@
   <h1>RLPaste</h1>
   <p><strong>Copy as you go. Paste in any order.</strong></p>
   <p>Press <kbd>Win</kbd> + <kbd>V</kbd> to search your local clipboard history and paste right where you were typing.</p>
-  <p><sub>Windows 10 / 11 x64 &nbsp; · &nbsp; Simplified Chinese UI &nbsp; · &nbsp; Rust &nbsp; · &nbsp; GPUI &nbsp; · &nbsp; SQLite</sub></p>
+  <p><sub>Windows 10 / 11 x64 &nbsp; · &nbsp; English &amp; 简体中文 &nbsp; · &nbsp; Rust &nbsp; · &nbsp; GPUI &nbsp; · &nbsp; SQLite</sub></p>
   <p>
-    <a href="https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/RLPaste-0.1.3-Windows-x64.zip"><strong>Download standard ZIP</strong></a>
+    <a href="https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.4/RLPaste-0.1.4-Windows-x64.zip"><strong>Download standard ZIP</strong></a>
     &nbsp; · &nbsp;
-    <a href="https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/RLPaste-0.1.3-Portable-x64.zip"><strong>Download portable ZIP</strong></a>
+    <a href="https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.4/RLPaste-0.1.4-Portable-x64.zip"><strong>Download portable ZIP</strong></a>
     &nbsp; · &nbsp;
-    <a href="https://github.com/ChunchunOwO/RLPaste/releases/tag/v0.1.3">v0.1.3 release notes</a>
+    <a href="https://github.com/ChunchunOwO/RLPaste/releases/tag/v0.1.4">v0.1.4 release notes</a>
   </p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/preview/history.png">
-    <img src="docs/preview/light.png" width="466" alt="RLPaste clipboard history with a message, a link, a screenshot, formatted text, a video and a file">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/preview/en/history.png">
+    <img src="docs/preview/en/light.png" width="466" alt="RLPaste clipboard history with a message, a link, a screenshot, formatted text, a video and a file">
   </picture>
   <p>
-    <a href="docs/preview/RLPaste.mp4">Watch the 11-second demo</a>
+    <a href="docs/preview/en/RLPaste.mp4">Watch the 11-second demo</a>
     &nbsp; · &nbsp;
-    <a href="docs/guide.md">User guide (中文)</a>
+    <a href="docs/guide.en.md">User guide</a>
     &nbsp; · &nbsp;
     <a href="docs/verification.md">Test results (中文)</a>
   </p>
@@ -34,10 +34,12 @@ Extract the ZIP and run `RLPaste.exe`. Neither edition requires an installer, Ru
 | [Standard][standard] | `%LOCALAPPDATA%\RLPaste` | Everyday use. You can move the app without moving your history. |
 | [Portable][portable] | The `Data` folder beside `RLPaste.exe` | Taking your history with you. Keep `portable.flag` and move the whole folder together. |
 
-RLPaste starts with the next item you copy. Your existing Windows clipboard history stays separate. Before upgrading or switching editions, right-click the tray icon and choose **Quit RLPaste** (`退出 RLPaste`).
+**Change the language** with <kbd>Ctrl</kbd> + <kbd>,</kbd>. The [first row of Settings](docs/preview/en/settings.png) offers **System**, **English** and **简体中文**. System uses Simplified Chinese for a Chinese Windows display language and English otherwise. Switching takes effect immediately and your choice is saved in the current data folder.
+
+RLPaste starts with the next item you copy. Your existing Windows clipboard history stays separate. Before upgrading or switching editions, right-click the tray icon and choose **Quit RLPaste**.
 
 - **Try it with sample data.** Run `.\RLPaste.exe --demo` from the extracted folder. Demo mode uses a temporary database and leaves your clipboard and global shortcuts alone.
-- **Keep Win + V for Windows.** Press <kbd>Ctrl</kbd> + <kbd>,</kbd> to open settings and turn off `用 Win + V 打开`. Use <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd> for RLPaste. Quitting the app also releases Win + V. Launch at sign-in is off by default.
+- **Keep Win + V for Windows.** Press <kbd>Ctrl</kbd> + <kbd>,</kbd> to open settings and turn off **Open with Win + V**. Use <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd> for RLPaste. Quitting the app also releases Win + V. Launch at sign-in is off by default.
 - **Verify a download.** The builds are unsigned. Use `Get-FileHash` in PowerShell to compare your ZIP or EXE with the [SHA-256 checksums][checksums].
 
 ## Copy three things and paste the first
@@ -51,22 +53,22 @@ Looking for something you copied last week?
 3. To paste several items in a row, click the pin in the upper right. Settings let you choose whether a click pastes, copies or previews a clip. A separate switch controls whether the panel closes after pasting.
 
 <p align="center">
-  <img src="docs/preview/search.png" width="466" alt="The panel shrinks to a single row when only one link matches the search for rust">
+  <img src="docs/preview/en/search.png" width="466" alt="The panel shrinks to a single row when only one link matches the search for rust">
 </p>
 
 ## Edit before you paste
 
-Suppose your meeting moves from 3 PM to 4:30 PM. Right-click the message and choose **Edit** (`编辑内容`), or press <kbd>F2</kbd>. Change the time, add a reminder to bring a camera and batteries, then press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to save and paste.
+Suppose your meeting moves from 3 PM to 4:30 PM. Right-click the message and choose **Edit**, or press <kbd>F2</kbd>. Change the time, add a reminder to bring a camera and batteries, then press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to save and paste.
 
 To keep both versions, press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> to save a new clip. When you edit rich text, RLPaste automatically saves a plain-text copy and keeps the formatted original.
 
 <p align="center">
   <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/preview/editor.png">
-    <img src="docs/preview/edit.webp" width="466" alt="Editing the meeting time and adding a second line in the built-in editor">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/preview/en/editor.png">
+    <img src="docs/preview/en/edit.webp" width="466" alt="Editing the meeting time and adding a second line in the built-in editor">
   </picture>
   <br>
-  <sub><a href="docs/preview/context-text.png">Right-click menu</a> &nbsp; · &nbsp; <a href="docs/preview/editor.png">Still image</a></sub>
+  <sub><a href="docs/preview/en/context-text.png">Right-click menu</a> &nbsp; · &nbsp; <a href="docs/preview/en/editor.png">Still image</a></sub>
 </p>
 
 ## What you can copy
@@ -83,11 +85,11 @@ To keep both versions, press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> t
 <summary>More screenshots of rich text, file actions, settings and backups</summary>
 
 <p align="center">
-  <img src="docs/preview/rich.png" width="46%" alt="Rich text preview with a heading and a list">
-  <img src="docs/preview/context-file.png" width="46%" alt="File actions for a clip containing multiple files">
+  <img src="docs/preview/en/rich.png" width="46%" alt="Rich text preview with a heading and a list">
+  <img src="docs/preview/en/context-file.png" width="46%" alt="File actions for a clip containing multiple files">
   <br>
-  <img src="docs/preview/settings.png" width="46%" alt="Settings for appearance, click behavior, automatic closing and shortcuts">
-  <img src="docs/preview/storage.png" width="46%" alt="History limits, file archiving and backup controls">
+  <img src="docs/preview/en/settings.png" width="46%" alt="Settings for language, appearance, click behavior and shortcuts">
+  <img src="docs/preview/en/storage.png" width="46%" alt="History limits, file archiving and backup controls">
 </p>
 
 </details>
@@ -96,12 +98,12 @@ To keep both versions, press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> t
 
 RLPaste stores your history, favorites and archived files in a local SQLite database named `history.sqlite3`. By default, it keeps the latest **1,000 non-favorite clips** within a budget of about **2 GiB**. Favorites are exempt from automatic cleanup.
 
-**Moving to another PC?** Open settings with <kbd>Ctrl</kbd> + <kbd>,</kbd> and select **Data and migration** (`数据与迁移`). Choose **Export backup** (`导出备份`) and transfer the `.rlpaste` file. On the new PC, choose **Merge backup** (`合并备份`). RLPaste merges duplicates, brings over favorites and missing attachments, and keeps the new PC’s settings.
+**Moving to another PC?** Open settings with <kbd>Ctrl</kbd> + <kbd>,</kbd> and select **Data and migration**. Choose **Export backup** and transfer the `.rlpaste` file. On the new PC, choose **Merge backup**. RLPaste merges duplicates, brings over favorites and missing attachments, and keeps the new PC’s settings.
 
-By default, RLPaste archives up to **128 MiB** of local files per clip. Bring the originals for any files marked **Path only** (`仅路径`). Copying a link to an online video saves the URL.
+By default, RLPaste archives up to **128 MiB** of local files per clip. Bring the originals for any files marked **Path only**. Copying a link to an online video saves the URL.
 
 > [!IMPORTANT]
-> Clipboard history and backups are **unencrypted**. Before copying passwords or keys, right-click the tray icon and choose **Pause recording** (`暂停记录`). To exclude an app, right-click one of its clips and choose `忽略此应用`. RLPaste leaves Windows clipboard history and cloud sync settings unchanged.
+> Clipboard history and backups are **unencrypted**. Before copying passwords or keys, right-click the tray icon and choose **Pause recording**. To exclude an app, right-click one of its clips and choose **Ignore this app**. RLPaste leaves Windows clipboard history and cloud sync settings unchanged.
 
 ## Build from source
 
@@ -118,10 +120,10 @@ cargo build --locked --release
 - The [paste handler](src/native/paste.rs) checks the original window, input focus and clipboard before pasting. Switching apps cancels the paste.
 - The [storage layer](src/store/transfer.rs) uses SQLite in WAL mode, consistent snapshots and transactional merges. Large file transfers run in the background.
 
-[Shortcuts and command-line options (中文)](docs/guide.md) · [Test coverage (中文)](docs/verification.md) · [Windows packaging script](scripts/package.ps1) · [Report an issue](https://github.com/ChunchunOwO/RLPaste/issues/new)
+[Shortcuts and command-line options](docs/guide.en.md) · [Test coverage (中文)](docs/verification.md) · [Windows packaging script](scripts/package.ps1) · [Report an issue](https://github.com/ChunchunOwO/RLPaste/issues/new)
 
 For paste issues, include the RLPaste version, target app, content type and exact error message. Reproduce the issue with sample text and keep your real clipboard history and database private.
 
-[standard]: https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/RLPaste-0.1.3-Windows-x64.zip
-[portable]: https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/RLPaste-0.1.3-Portable-x64.zip
-[checksums]: https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/SHA256SUMS.txt
+[standard]: https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.4/RLPaste-0.1.4-Windows-x64.zip
+[portable]: https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.4/RLPaste-0.1.4-Portable-x64.zip
+[checksums]: https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.4/SHA256SUMS.txt

@@ -1,5 +1,6 @@
 //! Read and write the Windows clipboard as one multi-format transaction.
 //! The hook thread never opens the clipboard or waits for delayed rendering.
+use crate::i18n as tr;
 use crate::model::*;
 use anyhow::{Context, Result, bail, ensure};
 use std::{path::Path, ptr, thread, time::Duration};
@@ -124,7 +125,7 @@ impl Formats {
             ]
             .iter()
             .all(|id| *id != 0),
-            "无法注册剪贴板格式"
+            tr::register_formats()
         );
         Ok(formats)
     }
@@ -190,7 +191,7 @@ impl Formats {
         if raw.text.is_empty() && has(self.url) {
             raw.text = from_wide(&take(self.url, MAX_TEXT_BYTES * 2)?);
         }
-        ensure!(raw.text.len() <= MAX_TEXT_BYTES, "文本超出 8 MB 限制");
+        ensure!(raw.text.len() <= MAX_TEXT_BYTES, tr::large_text());
         raw.html = take(self.html, 32 * MIB)?;
         raw.rtf = take(self.rtf, 32 * MIB)?;
         // GlobalAlloc may pad the tail. Preserve interior NULs and binary RTF.
@@ -256,7 +257,7 @@ impl Formats {
                 add(self.url, &bytes, false)?;
             }
         }
-        ensure!(!blocks.is_empty() && owner != 0, "没有可复制的内容");
+        ensure!(!blocks.is_empty() && owner != 0, tr::nothing_to_copy());
         use std::sync::atomic::{AtomicU64, Ordering};
         static SERIAL: AtomicU64 = AtomicU64::new(1);
         let serial = SERIAL.fetch_add(1, Ordering::Relaxed);
@@ -265,12 +266,9 @@ impl Formats {
         let guard = Open::try_open(owner as HWND)?;
         // No other process can write between this check and EmptyClipboard.
         // Decoding, allocation and waiting for a clipboard lock may all take time.
-        ensure!(valid(), "已取消粘贴");
-        ensure!(
-            sequence_number() == expected,
-            "已复制了新内容，未覆盖剪贴板"
-        );
-        ensure!(unsafe { EmptyClipboard() } != 0, "剪贴板正忙");
+        ensure!(valid(), tr::cancelled());
+        ensure!(sequence_number() == expected, tr::new_copy());
+        ensure!(unsafe { EmptyClipboard() } != 0, tr::busy());
         marker.publish(self.own)?;
         local_only.publish(self.cloud)?;
         for (format, block) in blocks {
@@ -283,7 +281,7 @@ impl Formats {
         let sequence = sequence_number();
         ensure!(
             unsafe { GetClipboardOwner() } == owner as HWND && has(self.own),
-            "剪贴板内容已被替换"
+            tr::changed()
         );
         Ok(Publication {
             sequence,
@@ -362,17 +360,17 @@ pub fn pretty_source(name: &str) -> String {
     match name.to_ascii_lowercase().as_str() {
         "chrome" => "Chrome",
         "msedge" => "Edge",
-        "explorer" => "资源管理器",
+        "explorer" => tr::explorer(),
         "winword" => "Word",
         "excel" => "Excel",
         "powerpnt" => "PowerPoint",
-        "notepad" => "记事本",
+        "notepad" => tr::notepad(),
         "code" => "VS Code",
         "firefox" => "Firefox",
-        "snippingtool" | "screenclippinghost" => "截图工具",
-        "wechat" | "weixin" => "微信",
-        "windowsterminal" => "终端",
-        "mspaint" => "画图",
+        "snippingtool" | "screenclippinghost" => tr::snipping(),
+        "wechat" | "weixin" => tr::wechat(),
+        "windowsterminal" => tr::terminal(),
+        "mspaint" => tr::paint(),
         "wps" => "WPS",
         _ => name,
     }
@@ -390,7 +388,7 @@ impl Open {
                 return Ok(Self);
             }
         }
-        bail!("无法打开剪贴板，请稍后重试");
+        bail!(tr::open_clipboard());
     }
 }
 impl Drop for Open {
@@ -415,12 +413,12 @@ fn read_bytes(format: u32, limit: usize) -> Result<Vec<u8>> {
             return Ok(vec![]);
         }
         let size = GlobalSize(h);
-        ensure!(size <= limit, "内容太大，已跳过这次复制");
+        ensure!(size <= limit, tr::too_large());
         if size == 0 {
             return Ok(vec![]);
         }
         let p = GlobalLock(h);
-        ensure!(!p.is_null(), "无法读取剪贴板数据");
+        ensure!(!p.is_null(), tr::read_clipboard());
         // The handle stays open and locked throughout the copy. Never retain
         // a pointer after GlobalUnlock, even for delayed-rendered formats.
         let result = std::slice::from_raw_parts(p.cast::<u8>(), size).to_vec();
@@ -432,22 +430,26 @@ fn read_bytes(format: u32, limit: usize) -> Result<Vec<u8>> {
 fn read_paths() -> Result<Vec<String>> {
     unsafe {
         let h = GetClipboardData(CF_HDROP as u32);
-        ensure!(!h.is_null(), "无法读取文件列表");
+        ensure!(!h.is_null(), tr::read_list());
         let count = DragQueryFileW(h, u32::MAX, ptr::null_mut(), 0);
         ensure!(
             count as usize <= MAX_FILES,
-            "单次最多记录 {MAX_FILES} 个文件"
+            if tr::english() {
+                format!("A clip can contain up to {MAX_FILES} files.")
+            } else {
+                format!("单次最多记录 {MAX_FILES} 个文件")
+            }
         );
         let mut paths = Vec::with_capacity(count as usize);
         for i in 0..count {
             let n = DragQueryFileW(h, i, ptr::null_mut(), 0);
-            ensure!((1..=32767).contains(&n), "文件路径无效");
+            ensure!((1..=32767).contains(&n), tr::invalid_path());
             let mut path = vec![0; n as usize + 1];
             ensure!(
                 DragQueryFileW(h, i, path.as_mut_ptr(), n + 1) == n,
-                "文件列表不完整"
+                tr::incomplete_list()
             );
-            paths.push(String::from_utf16(&path[..n as usize]).context("文件路径编码无效")?);
+            paths.push(String::from_utf16(&path[..n as usize]).context(tr::invalid_encoding())?);
         }
         Ok(paths)
     }
@@ -484,7 +486,7 @@ fn encode_paths(paths: &[String]) -> Result<Vec<u8>> {
     result[0] = 20;
     result[16] = 1;
     for path in paths {
-        ensure!(!path.is_empty() && !path.contains('\0'), "无效路径");
+        ensure!(!path.is_empty() && !path.contains('\0'), tr::bad_path());
         result.extend(to_wide(path));
     }
     result.extend([0, 0]);
@@ -499,9 +501,9 @@ impl Block {
                 GMEM_MOVEABLE | GMEM_ZEROINIT,
                 bytes.len() + terminated as usize,
             ));
-            ensure!(!block.0.is_null(), "内存不足");
+            ensure!(!block.0.is_null(), tr::out_of_memory());
             let p = GlobalLock(block.0);
-            ensure!(!p.is_null(), "无法分配剪贴板数据");
+            ensure!(!p.is_null(), tr::allocate());
             ptr::copy_nonoverlapping(bytes.as_ptr(), p.cast(), bytes.len());
             GlobalUnlock(block.0);
             Ok(block)
@@ -510,7 +512,7 @@ impl Block {
     fn publish(mut self, format: u32) -> Result<()> {
         ensure!(
             !unsafe { SetClipboardData(format, self.0) }.is_null(),
-            "格式写入失败"
+            tr::write_format()
         );
         self.0 = ptr::null_mut();
         Ok(())

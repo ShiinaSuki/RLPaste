@@ -1,6 +1,7 @@
 //! Native presentation and focus transfer, kept separate from GPUI rendering.
 mod paste;
 use crate::clipboard::wide;
+use crate::i18n as tr;
 use anyhow::{Context, Result, ensure};
 #[cfg(test)]
 pub(crate) use paste::send_with_foreground;
@@ -609,14 +610,14 @@ pub fn resize_panel(hwnd: isize, logical: f32) {
 pub fn choose_file(owner: isize, save: bool) -> Result<Option<PathBuf>> {
     let mut path = vec![0u16; 32768];
     let filter = if save {
-        wide("RLPaste 备份 (*.rlpaste)\0*.rlpaste\0\0")
+        wide(tr::export_filter())
     } else {
-        wide("RLPaste 备份 (*.rlpaste;*.sqlite3)\0*.rlpaste;*.sqlite3\0\0")
+        wide(tr::import_filter())
     };
     let title = wide(if save {
-        "导出剪贴板备份"
+        tr::export_dialog()
     } else {
-        "合并 RLPaste 备份"
+        tr::merge_dialog()
     });
     if save {
         let default = wide(&format!(
@@ -653,10 +654,16 @@ pub fn choose_file(owner: isize, save: bool) -> Result<Option<PathBuf>> {
         }
     };
     if ok == 0 {
-        ensure!(unsafe { CommDlgExtendedError() } == 0, "无法打开文件选择器");
+        ensure!(
+            unsafe { CommDlgExtendedError() } == 0,
+            tr::picker_unavailable()
+        );
         return Ok(None);
     }
-    let n = path.iter().position(|&c| c == 0).context("文件路径过长")?;
+    let n = path
+        .iter()
+        .position(|&c| c == 0)
+        .context(tr::path_too_long())?;
     Ok(Some(PathBuf::from(OsString::from_wide(&path[..n]))))
 }
 
@@ -666,13 +673,13 @@ pub fn open_external(plan: crate::store::OpenPlan) -> Result<bool> {
     use crate::{model::OpenMode, store::OpenPlan};
     use windows_sys::Win32::UI::Shell::*;
     let (name, mode) = match plan {
-        OpenPlan::Pick(_) => anyhow::bail!("请先选择一个文件"),
+        OpenPlan::Pick(_) => anyhow::bail!(tr::choose_first()),
         OpenPlan::Link(url) => (wide(&url), OpenMode::Default),
         OpenPlan::File(path, mode) => {
-            let path = path.to_str().context("无法读取文件路径")?;
+            let path = path.to_str().context(tr::read_path())?;
             ensure!(
                 crate::media::file_for_open(path).is_some(),
-                "找不到本地文件"
+                tr::missing_local()
             );
             (wide(path), mode)
         }
@@ -687,18 +694,18 @@ pub fn open_external(plan: crate::store::OpenPlan) -> Result<bool> {
         if matches!(result as u32, 0x800704c7 | 0x80004004) {
             return Ok(false);
         }
-        ensure!(result >= 0, "无法显示 Windows 打开方式");
+        ensure!(result >= 0, tr::open_with_failed());
         Ok(true)
     };
     match mode {
         OpenMode::Choose => choose(),
         OpenMode::Reveal => unsafe {
             let item = ILCreateFromPathW(name.as_ptr());
-            ensure!(!item.is_null(), "无法定位文件");
+            ensure!(!item.is_null(), tr::locate_failed());
             // A single absolute PIDL and cidl=0 selects it in its parent folder.
             let status = SHOpenFolderAndSelectItems(item, 0, ptr::null(), 0);
             ILFree(item);
-            ensure!(status >= 0, "无法在文件夹中显示");
+            ensure!(status >= 0, tr::reveal_failed());
             Ok(true)
         },
         OpenMode::Default => {
@@ -720,13 +727,13 @@ pub fn open_external(plan: crate::store::OpenPlan) -> Result<bool> {
             if err.raw_os_error() == Some(1155) && name.get(1) == Some(&(b':' as u16)) {
                 return choose();
             }
-            anyhow::bail!("打开失败 · {err}")
+            anyhow::bail!("{} · {err}", tr::open_failed())
         }
     }
 }
 
 pub fn reveal_folder(dir: &Path) -> Result<()> {
-    ensure!(dir.is_dir(), "找不到数据目录");
+    ensure!(dir.is_dir(), tr::no_folder());
     let path = wide(&dir.to_string_lossy());
     let result = unsafe {
         ShellExecuteW(
@@ -738,7 +745,7 @@ pub fn reveal_folder(dir: &Path) -> Result<()> {
             SW_SHOWNORMAL,
         )
     };
-    ensure!(result as isize > 32, "无法打开目录");
+    ensure!(result as isize > 32, tr::folder_failed());
     Ok(())
 }
 

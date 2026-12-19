@@ -506,7 +506,7 @@ impl Panel {
             .size_full()
             .cursor_text()
             .role(Role::MultilineTextInput)
-            .aria_label("编辑内容")
+            .aria_label(tr::edit())
             .child(field)
             .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
                 if let Some(draft) = this.draft.as_ref() {

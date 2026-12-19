@@ -1,4 +1,4 @@
-# RLPaste 0.1.3 验证记录
+# RLPaste 0.1.4 验证记录
 
 测试环境为 Windows 10 x64 19045，使用 Rust 1.100.1 MSVC 和 GPUI 的 D3D11 后端。SQLite 随程序静态编译。测试使用临时数据和示例素材。
 
@@ -15,6 +15,13 @@ cargo test --locked --features render-tests -- --test-threads=1 --include-ignore
 
 - `render-tests` 让每个离屏测试在独立进程中创建 D3D11 设备。截图输出到 `target/ui-check`。
 - `test-window.ps1` 另行运行原生窗口测试。脚本需要本地 Cargo 缓存，先完成上面的编译与测试。
+
+## 中英文切换
+
+- 在独立的 GPUI 测试进程中，以 100%、125%、150%、200% 缩放依次单击 English、跟随系统和简体中文。检查界面立即刷新、保留查询和选中结果、重开测试库恢复语言偏好。检查 Windows 中文语言标识、其他语言和显式偏好的优先顺序。
+- 加载不含语言字段的旧设置，检查主题、快捷键、单击动作、自动关闭和历史上限。使用临时数据库测试两种语言间的备份合并、原样回贴和收藏保留。特意复制“空白文本”“富文本片段”等与程序占位文字相同的原文，并检查中文文件名和英文类型搜索。
+- 在非交互 Win32 窗口站中实际点击简体中文和 English，再测试返回、右键编辑、拖动和重复开关。测试没有创建桌面托盘图标，Windows 自带的文件对话框按钮等仍由系统决定语言。
+- 对照[英文面板](preview/en/history.png)、[英文设置](preview/en/settings.png)和[中文设置](preview/settings.png)。英文和中文演示分别使用各自语言的临时样例，不读取真实剪贴板。
 
 ## 自动粘贴
 
@@ -33,7 +40,7 @@ cargo test --locked --features render-tests -- --test-threads=1 --include-ignore
 ## 验证范围
 
 - `cargo fmt --all -- --check` 和 `cargo clippy --locked --offline --all-targets --features render-tests -- -D warnings` 通过。
-- `cargo test --locked --offline --features render-tests -- --test-threads=1 --include-ignored --nocapture` 共 43 项，全部通过，包含独立窗口站剪贴板读写、剪贴板更新通知、取消写入、敏感标记、Unicode、RTF、HTML、位图、多文件列表、归档、迁移、搜索、设置持久化、滚动和 GPUI 交互。
+- `cargo test --locked --offline --features render-tests -- --test-threads=1 --include-ignored --nocapture` 共 48 项，全部通过，包含独立窗口站剪贴板读写、剪贴板更新通知、取消写入、敏感标记、Unicode、RTF、HTML、位图、多文件列表、归档、迁移、搜索、设置持久化、滚动和 GPUI 交互。
 - 复制的 MP4 样例被归档并导出，在测试目录删除原文件后导入另一份库。预览可读取不同时刻的画面，回贴文件与测试原件逐字节一致。
 - 在 GPUI TestWindow 中分别以 100%、125%、150%、200% 缩放滚动列表、搜索到单条结果、清空关键词。列表起点始终在顶边下方 53 个逻辑像素处，正好接在 1 像素边框和 52 像素搜索栏之后。单条结果时面板高 112 个逻辑像素，显示 8 条时高 476 个逻辑像素。
 - 在离屏设置页单击“粘贴后自动关闭”和“单击记录”各选项，确认两项设置互不影响，退出后可从数据库读回。另检查单击粘贴后隐藏、固定窗口、仅复制、预览和收藏按钮不触发粘贴。预览图使用演示数据库。
@@ -66,5 +73,8 @@ cargo test --locked --features render-tests -- --test-threads=1 --include-ignore
 ```powershell
 $env:RLPASTE_MOTION_FILE = "target/ui-check/RLPaste.mp4"
 cargo test --locked --features render-tests motion_replay -- --nocapture
-Remove-Item Env:RLPASTE_MOTION_FILE
+$env:RLPASTE_MOTION_LANGUAGE = "en"
+$env:RLPASTE_MOTION_FILE = "target/ui-check/RLPaste-en.mp4"
+cargo test --locked --features render-tests motion_replay -- --nocapture
+Remove-Item Env:RLPASTE_MOTION_FILE, Env:RLPASTE_MOTION_LANGUAGE
 ```

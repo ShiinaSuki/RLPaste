@@ -99,13 +99,15 @@ impl Panel {
             .child(
                 self.button("search", Action::Search, cx)
                     .when(active, |el| el.flex_1())
-                    .when(!active, |el| el.w(px(134.)))
+                    .when(!active, |el| {
+                        el.w(px(if tr::english() { 172. } else { 134. }))
+                    })
                     .min_w_0()
                     .h_full()
                     .cursor_text()
                     .gap(px(12.))
                     .role(Role::SearchInput)
-                    .aria_label("搜索剪贴板")
+                    .aria_label(tr::search_clipboard())
                     .child(glyph("search", 19., if active { p.text } else { p.muted }))
                     .child(self.search_input(p, cx)),
             )
@@ -113,7 +115,7 @@ impl Panel {
                 el.child(self.icon_button(
                     "clear-query",
                     "x",
-                    "清除搜索",
+                    tr::clear_search(),
                     Action::ClearSearch,
                     p,
                     cx,
@@ -123,7 +125,7 @@ impl Panel {
                 el.child(self.icon_button(
                     "resume",
                     "play",
-                    "已暂停，点击继续记录",
+                    tr::resume_hint(),
                     Action::Pause,
                     p,
                     cx,
@@ -144,7 +146,7 @@ impl Panel {
                 } else {
                     "filter"
                 },
-                "筛选记录  Tab",
+                tr::filter_hint(),
                 Action::Filters,
                 p,
                 cx,
@@ -153,9 +155,9 @@ impl Panel {
                 "pin",
                 "pin",
                 if self.pinned {
-                    "取消固定  Ctrl + P"
+                    tr::unpin_hint()
                 } else {
-                    "固定窗口  Ctrl + P"
+                    tr::pin_hint()
                 },
                 Action::Pin,
                 p,
@@ -164,12 +166,12 @@ impl Panel {
             .child(self.icon_button(
                 "settings",
                 "sliders",
-                "设置  Ctrl + ,",
+                tr::settings_hint(),
                 Action::Settings,
                 p,
                 cx,
             ))
-            .child(self.icon_button("close", "x", "关闭  Esc", Action::Close, p, cx))
+            .child(self.icon_button("close", "x", tr::close_hint(), Action::Close, p, cx))
     }
 
     fn item(&mut self, index: usize, p: Palette, cx: &mut Context<Self>) -> Option<Div> {
@@ -215,13 +217,15 @@ impl Panel {
             ));
         }
         let source = pretty_source(&row.source);
+        let title = row.display_title();
         let mut meta = source.clone();
         if !row.detail.is_empty() {
             meta.push_str("  ·  ");
-            meta.push_str(&row.detail);
+            meta.push_str(&row.display_detail());
         }
         if row.files > row.archived {
-            meta.push_str("  ·  仅路径");
+            meta.push_str("  ·  ");
+            meta.push_str(tr::path_only());
         }
         let text = vstack()
             .flex_1()
@@ -234,13 +238,13 @@ impl Panel {
                     .text_size(px(14.))
                     .line_height(px(21.))
                     .text_color(rgb(p.text))
-                    .child(highlight_query(&row.title, &self.page.query.text, p)),
+                    .child(highlight_query(&title, &self.page.query.text, p)),
             )
             .child(label(meta, 12., p.muted).truncate().line_height(px(17.)));
         let mut line = self
             .button(("row", id as u64), self.click_action(id), cx)
             .role(Role::ListBoxOption)
-            .aria_label(format!("{}，{}，{}", row.kind.label(), row.title, source))
+            .aria_label(format!("{}, {}, {}", row.kind.label(), title, source))
             .aria_selected(selected)
             .pl(px(7.))
             .pr(px(10.))
@@ -297,19 +301,23 @@ impl Panel {
                 .child(action_button(
                     star,
                     if row.starred {
-                        "取消收藏"
+                        tr::unfavorite()
                     } else {
-                        "收藏  Ctrl + D"
+                        tr::favorite_hint()
                     },
                     Action::Star(id),
                 ))
-                .child(action_button("eye", "预览  Space", Action::Preview(id)))
+                .child(action_button(
+                    "eye",
+                    tr::preview_hint(),
+                    Action::Preview(id),
+                ))
                 .child(action_button(
                     "copy",
-                    "仅复制  Ctrl + C",
+                    tr::copy_hint(),
                     Action::Apply(id, PasteMode::Copy),
                 ))
-                .child(action_button("more", "更多操作", Action::More(id)));
+                .child(action_button("more", tr::more(), Action::More(id)));
             line = line.child(tools);
         } else {
             line = line.child(
@@ -333,15 +341,15 @@ impl Panel {
         let fresh = self.page.stats.total == 0;
         let paused = self.service.settings.paused;
         let (title, icon) = if search {
-            ("没有匹配的内容", "search")
+            (tr::no_results(), "search")
         } else if paused && fresh {
-            ("已暂停记录", "pause")
+            (tr::paused(), "pause")
         } else if fresh {
-            ("复制的内容会出现在这里", "paste")
+            (tr::empty_history(), "paste")
         } else if self.filter == Filter::Stars {
-            ("还没有收藏", "star")
+            (tr::no_stars(), "star")
         } else {
-            ("暂无记录", category(self.filter))
+            (tr::no_clips(), category(self.filter))
         };
         let mut empty = vstack()
             .size_full()
@@ -364,9 +372,9 @@ impl Panel {
                 .hover(|el| el.opacity(0.7))
                 .child(label(
                     if search {
-                        "清除搜索"
+                        tr::clear_search()
                     } else {
-                        "继续记录"
+                        tr::resume()
                     },
                     13.,
                     p.text,

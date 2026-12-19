@@ -40,8 +40,9 @@ try {
     $out = New-Item -ItemType Directory -Force -Path $OutputDirectory
     $exe = Join-Path $out.FullName 'RLPaste.exe'
     Copy-Item -LiteralPath $binary -Destination $exe -Force
-    # The complete manual works offline without the repository's screenshots.
-    Copy-Item -LiteralPath 'docs/guide.md' -Destination (Join-Path $out.FullName 'README.md') -Force
+    # Both manuals work offline without the repository's screenshots.
+    Copy-Item -LiteralPath 'docs/guide.en.md' -Destination (Join-Path $out.FullName 'README.md') -Force
+    Copy-Item -LiteralPath 'docs/guide.md' -Destination (Join-Path $out.FullName 'README.zh-CN.md') -Force
     $notices = Join-Path $out.FullName 'THIRD-PARTY-NOTICES.txt'
     $about = [Text.StringBuilder]::new()
     [void]$about.AppendLine("RLPaste $version | Third-party software and font notices")
@@ -90,7 +91,7 @@ try {
         try {
             $zip = [IO.Compression.ZipArchive]::new($handle,[IO.Compression.ZipArchiveMode]::Create,$true)
             try {
-                foreach ($file in @('RLPaste.exe','README.md','THIRD-PARTY-NOTICES.txt')) {
+                foreach ($file in @('RLPaste.exe','README.md','README.zh-CN.md','THIRD-PARTY-NOTICES.txt')) {
                     [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
                         $zip, (Join-Path $out.FullName $file), $file, [IO.Compression.CompressionLevel]::Optimal)
                 }

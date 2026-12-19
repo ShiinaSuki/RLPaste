@@ -7,12 +7,12 @@ impl Store {
     /// Write to a new, same-directory staging file, validate it, then replace
     /// the requested destination. Never export uncommitted WAL sidecars or trash.
     pub fn export(&self, path: &Path) -> Result<()> {
-        let parent = path.parent().context("备份路径无效")?;
+        let parent = path.parent().context(tr::backup_path())?;
         let live = self.root.join("history.sqlite3");
         if path.exists() {
             ensure!(
                 fs::canonicalize(path)? != fs::canonicalize(&live)?,
-                "请选择其他备份文件"
+                tr::choose_other()
             );
         }
         if fs::canonicalize(parent)? == fs::canonicalize(&self.root)? {
@@ -21,10 +21,7 @@ impl Store {
                 .unwrap_or_default()
                 .to_string_lossy()
                 .to_ascii_lowercase();
-            ensure!(
-                !name.starts_with("history.sqlite3"),
-                "不能覆盖正在使用的数据库"
-            );
+            ensure!(!name.starts_with("history.sqlite3"), tr::overwrite_db());
         }
         let stage = Builder::new()
             .prefix(".rlpaste-")
@@ -41,7 +38,7 @@ impl Store {
             )?;
             validate(&copy, "main")?;
             let ok: String = copy.query_row("PRAGMA quick_check(1)", [], |r| r.get(0))?;
-            ensure!(ok == "ok", "备份校验失败");
+            ensure!(ok == "ok", tr::verify_error());
         }
         File::options().write(true).open(&stage)?.sync_all()?;
         stage.persist(path)?;
@@ -49,13 +46,13 @@ impl Store {
     }
 
     pub fn import(&mut self, path: &Path) -> Result<usize> {
-        ensure!(path.is_file(), "备份不存在");
+        ensure!(path.is_file(), tr::missing_backup());
         ensure!(
             fs::canonicalize(path)? != fs::canonicalize(self.root.join("history.sqlite3"))?,
-            "不能合并当前数据库"
+            tr::merge_self()
         );
         let mut uri = url::Url::from_file_path(fs::canonicalize(path)?)
-            .map_err(|_| anyhow::anyhow!("无效路径"))?;
+            .map_err(|_| anyhow::anyhow!(tr::bad_path()))?;
         uri.set_query(Some("mode=ro"));
         self.db
             .execute("ATTACH DATABASE ?1 AS incoming", [uri.as_str()])?;
@@ -70,10 +67,10 @@ impl Store {
         let tx = self.db.transaction()?;
         validate(&tx, "incoming")?;
         let ok: String = tx.query_row("PRAGMA incoming.quick_check(1)", [], |r| r.get(0))?;
-        ensure!(ok == "ok", "备份损坏");
+        ensure!(ok == "ok", tr::corrupt_backup());
         let tables:i64 = tx.query_row("SELECT count(*) FROM incoming.sqlite_schema WHERE type='table'
             AND name IN ('entries','bodies','attachments','searchable','preferences') AND sql NOT LIKE 'CREATE VIRTUAL%'", [], |r| r.get(0))?;
-        ensure!(tables == 5, "备份表结构无效");
+        ensure!(tables == 5, tr::bad_schema());
         let bad:bool = tx.query_row("SELECT EXISTS(
             SELECT 1 FROM incoming.entries e
             LEFT JOIN incoming.bodies b ON b.entry=e.id
@@ -83,10 +80,10 @@ impl Store {
             OR length(CAST(b.text AS BLOB))>8388608 OR length(b.png)+length(b.dib)+length(b.html)+length(b.rtf)>100663296
             OR e.nfiles!=(SELECT count(*) FROM incoming.attachments a WHERE a.entry=e.id)
             OR e.archived!=(SELECT count(*) FROM incoming.attachments a WHERE a.entry=e.id AND a.contents IS NOT NULL)))", [], |r|r.get(0))?;
-        ensure!(!bad, "备份中有不完整的内容");
+        ensure!(!bad, tr::incomplete_backup());
         let bad_path:bool = tx.query_row("SELECT EXISTS (SELECT 1 FROM incoming.attachments WHERE
             length(path) NOT BETWEEN 1 AND 32767 OR instr(path,char(0))>0 OR size<0 OR (contents IS NOT NULL AND length(contents)!=size))", [], |r|r.get(0))?;
-        ensure!(!bad_path, "备份文件信息无效");
+        ensure!(!bad_path, tr::bad_file_info());
         // A matching path-only entry can be upgraded without replacing any
         // existing local bytes. Count only newly inserted entries as imports.
         tx.execute_batch("CREATE TEMP TABLE upgrades AS

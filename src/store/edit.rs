@@ -13,36 +13,30 @@ impl Store {
             |r| Ok(EditSource {
                 id, fingerprint: r.get(0)?, text: r.get(1)?, copy_only: r.get(2)?,
             }),
-        ).optional()?.context("记录已不存在或不支持编辑")?;
+        ).optional()?.context(tr::cannot_edit())?;
         ensure!(
             !source.text.is_empty() && !source.text.contains('\0'),
-            "没有可编辑的文本"
+            tr::no_text()
         );
-        ensure!(
-            source.text.len() <= MAX_EDIT_BYTES,
-            "超过 128 KB，请用系统应用打开完整文本"
-        );
+        ensure!(source.text.len() <= MAX_EDIT_BYTES, tr::edit_limit());
         Ok(source)
     }
 
     /// Commit metadata, content and search terms as one change. A stale editor
     /// must not overwrite another edit, a deletion, or a rich clipboard body.
     pub fn save_edit(&self, change: EditChange) -> Result<i64> {
-        ensure!(!change.text.is_empty(), "请输入内容");
+        ensure!(!change.text.is_empty(), tr::enter_text());
         ensure!(
             change.text.len() <= MAX_TEXT_BYTES && !change.text.contains('\0'),
-            "文本过大或含空字符"
+            tr::bad_text()
         );
         let tx = self.db.unchecked_transaction()?;
         let original = self.edit_source(change.id)?;
         ensure!(
             original.fingerprint == change.fingerprint,
-            "原记录已更改，请重新打开"
+            tr::edit_conflict()
         );
-        ensure!(
-            !original.copy_only || change.as_copy,
-            "此记录含有其他格式，请另存为文本"
-        );
+        ensure!(!original.copy_only || change.as_copy, tr::must_copy());
         if !change.as_copy && change.text == original.text {
             return Ok(change.id);
         }
@@ -59,7 +53,7 @@ impl Store {
             [hash.as_slice()],
             |row| row.get(0),
         )?;
-        ensure!(!duplicate, "已有相同记录，请修改内容后再保存");
+        ensure!(!duplicate, tr::duplicate());
         let id = if change.as_copy {
             tx.execute(
                 "INSERT INTO entries(fingerprint,kind,title,detail,source,copied,bytes,has_thumb,can_plain,nfiles)

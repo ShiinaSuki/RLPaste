@@ -4,13 +4,13 @@
   <h1>RLPaste</h1>
   <p><strong>先把需要的都复制好，粘贴时再挑。</strong></p>
   <p>用 <kbd>Win</kbd> + <kbd>V</kbd> 找回文字、链接、截图和文件，直接贴回原来的输入框。</p>
-  <p><sub>Windows 10 / 11 x64 &nbsp; · &nbsp; Rust &nbsp; · &nbsp; GPUI &nbsp; · &nbsp; SQLite</sub></p>
+  <p><sub>Windows 10 / 11 x64 &nbsp; · &nbsp; 简体中文 / English &nbsp; · &nbsp; Rust &nbsp; · &nbsp; GPUI &nbsp; · &nbsp; SQLite</sub></p>
   <p>
-    <a href="https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/RLPaste-0.1.3-Windows-x64.zip"><strong>下载普通版</strong></a>
+    <a href="https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.4/RLPaste-0.1.4-Windows-x64.zip"><strong>下载普通版</strong></a>
     &nbsp; · &nbsp;
-    <a href="https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/RLPaste-0.1.3-Portable-x64.zip"><strong>下载便携版</strong></a>
+    <a href="https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.4/RLPaste-0.1.4-Portable-x64.zip"><strong>下载便携版</strong></a>
     &nbsp; · &nbsp;
-    <a href="https://github.com/ChunchunOwO/RLPaste/releases/tag/v0.1.3">v0.1.3 更新说明</a>
+    <a href="https://github.com/ChunchunOwO/RLPaste/releases/tag/v0.1.4">v0.1.4 更新说明</a>
   </p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/preview/history.png">
@@ -24,6 +24,8 @@
     <a href="docs/verification.md">测试记录</a>
   </p>
 </div>
+
+**切换语言** · 按 <kbd>Ctrl</kbd> + <kbd>,</kbd> 打开[设置](docs/preview/settings.png)，第一行可选「跟随系统」「English」「简体中文」。默认跟随 Windows 显示语言，中文系统显示简体中文，其他系统显示英文。切换立即生效，选择会保存在当前数据目录中。
 
 ## 连续复制三样，先粘第一样
 
@@ -71,7 +73,7 @@
   <img src="docs/preview/rich.png" width="46%" alt="带标题和项目列表的富文本预览">
   <img src="docs/preview/context-file.png" width="46%" alt="多文件记录的打开方式和路径操作">
   <br>
-  <img src="docs/preview/settings.png" width="46%" alt="外观、单击行为、自动关闭和快捷键设置">
+  <img src="docs/preview/settings.png" width="46%" alt="语言、外观、单击行为和快捷键设置">
   <img src="docs/preview/storage.png" width="46%" alt="历史上限、附件归档和备份迁移">
 </p>
 
@@ -120,6 +122,6 @@ cargo build --locked --release
 
 反馈粘贴问题时，请附上版本号、目标应用、内容类型和提示原文。用示例文字复现即可，请勿上传真实剪贴板记录或数据库。
 
-[standard]: https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/RLPaste-0.1.3-Windows-x64.zip
-[portable]: https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/RLPaste-0.1.3-Portable-x64.zip
-[checksums]: https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/SHA256SUMS.txt
+[standard]: https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.4/RLPaste-0.1.4-Windows-x64.zip
+[portable]: https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.4/RLPaste-0.1.4-Portable-x64.zip
+[checksums]: https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.4/SHA256SUMS.txt

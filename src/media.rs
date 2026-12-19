@@ -1,3 +1,4 @@
+use crate::i18n as tr;
 use crate::model::{Kind, MAX_FORMAT_BYTES, MIB, RawClip};
 use anyhow::{Context, Result, ensure};
 use image::{
@@ -126,17 +127,23 @@ fn limits() -> Limits {
 }
 
 pub fn decode(bytes: &[u8]) -> Result<DynamicImage> {
-    ensure!(bytes.len() <= MAX_FORMAT_BYTES, "图像过大");
+    ensure!(bytes.len() <= MAX_FORMAT_BYTES, tr::image_large());
     let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
     reader.limits(limits());
     Ok(reader.decode()?)
 }
 
 pub fn decode_dib(bytes: &[u8]) -> Result<DynamicImage> {
-    ensure!((12..=MAX_FORMAT_BYTES).contains(&bytes.len()), "无效的 DIB");
+    ensure!(
+        (12..=MAX_FORMAT_BYTES).contains(&bytes.len()),
+        tr::bad_dib()
+    );
     let mut decoder = BmpDecoder::new_without_file_header(Cursor::new(bytes))?;
     decoder.set_limits(limits())?;
-    ensure!(decoder.total_bytes() <= (192 * MIB) as u64, "图像过大");
+    ensure!(
+        decoder.total_bytes() <= (192 * MIB) as u64,
+        tr::image_large()
+    );
     Ok(DynamicImage::from_decoder(decoder)?)
 }
 
@@ -160,7 +167,7 @@ pub fn encode_dib(image: &DynamicImage) -> Result<Vec<u8>> {
     DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(rgb).to_rgb8())
         .write_to(&mut bmp, ImageFormat::Bmp)?;
     let mut bytes = bmp.into_inner();
-    ensure!(bytes.len() > 14, "无法生成位图");
+    ensure!(bytes.len() > 14, tr::bitmap_failure());
     bytes.drain(..14);
     Ok(bytes)
 }
@@ -191,9 +198,9 @@ fn shell_thumbnail(path: &str, size: u32) -> Result<DynamicImage> {
             ThumbnailOptions::ResizeThumbnail,
         )?
         .join()?;
-    ensure!(thumb.Type()? == ThumbnailType::Image, "无视频封面");
+    ensure!(thumb.Type()? == ThumbnailType::Image, tr::no_cover());
     let len = thumb.Size()?;
-    ensure!(len > 0 && len <= (8 * MIB) as u64, "缩略图尺寸无效");
+    ensure!(len > 0 && len <= (8 * MIB) as u64, tr::bad_thumbnail());
     let reader = DataReader::CreateDataReader(&thumb.GetInputStreamAt(0)?)?;
     let count = reader.LoadAsync(len as u32)?.join()?;
     let mut bytes = vec![0; count as usize];
@@ -223,7 +230,7 @@ impl Movie {
         let ticks = clip.OriginalDuration()?.Duration;
         ensure!(
             ticks > 0 && dimensions.0 > 0 && dimensions.1 > 0,
-            "无效的视频流"
+            tr::bad_stream()
         );
         let composition = MediaComposition::new()?;
         composition.Clips()?.Append(&clip)?;
@@ -248,7 +255,7 @@ impl Movie {
             .GetThumbnailAsync(instant, w, h, VideoFramePrecision::NearestFrame)?
             .join()?;
         let len = stream.Size()?;
-        ensure!(len > 0 && len <= 8 * MIB as u64, "无法读取视频帧");
+        ensure!(len > 0 && len <= 8 * MIB as u64, tr::frame_error());
         let reader = DataReader::CreateDataReader(&stream.GetInputStreamAt(0)?)?;
         let count = reader.LoadAsync(len as u32)?.join()?;
         let mut bytes = vec![0; count as usize];
@@ -258,8 +265,8 @@ impl Movie {
 }
 
 pub fn file_preview(path: &str, kind: Kind, size: u32) -> Result<DynamicImage> {
-    let info = local_file(path).context("仅本地文件可预览")?;
-    ensure!(info.regular, "无法预览文件夹");
+    let info = local_file(path).context(tr::local_only())?;
+    ensure!(info.regular, tr::no_folder_preview());
     if kind == Kind::Video
         && let Ok(cover) = Movie::open(path).and_then(|movie| movie.at(0.17, size))
     {

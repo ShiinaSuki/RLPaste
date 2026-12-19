@@ -104,10 +104,10 @@ fn checked_link(text: &str) -> Result<OpenPlan> {
     let text = text.trim();
     ensure!(
         is_link(text) && !text.contains(['"', '\\']) && !text.chars().any(char::is_control),
-        "此链接无效，已取消打开"
+        tr::error_link()
     );
     let url = url::Url::parse(text)?;
-    ensure!(url.as_str().encode_utf16().count() < 32767, "链接过长");
+    ensure!(url.as_str().encode_utf16().count() < 32767, tr::long_link());
     Ok(OpenPlan::Link(url.into()))
 }
 
@@ -121,17 +121,20 @@ impl Store {
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?
-            .context("这条记录已不存在")?;
-        let kind = Kind::from_code(kind).context("未知内容类型")?;
+            .context(tr::missing_clip())?;
+        let kind = Kind::from_code(kind).context(tr::unknown_kind())?;
         let result = if count > 0 {
             let files = self.parts(id)?;
-            ensure!(files.len() == count && count <= MAX_FILES, "文件列表不完整");
+            ensure!(
+                files.len() == count && count <= MAX_FILES,
+                tr::incomplete_list()
+            );
             if count > 1 && index.is_none() {
                 OpenPlan::Pick(files.into_iter().map(|part| part.path).collect())
             } else {
                 let part = files
                     .get(index.unwrap_or_default())
-                    .context("没有这个文件")?;
+                    .context(tr::missing_file())?;
                 let original = Path::new(&part.path);
                 let meta = media::file_for_open(&part.path);
                 let unchanged = meta.as_ref().is_some_and(|f| {
@@ -140,12 +143,12 @@ impl Store {
                 let restore =
                     part.archived && !unchanged && !(mode == OpenMode::Reveal && meta.is_some());
                 if !restore {
-                    ensure!(meta.is_some(), "找不到本地原件，请检查路径或使用“粘贴路径”");
+                    ensure!(meta.is_some(), tr::original_missing());
                 }
                 let folder = !restore && meta.is_some_and(|f| !f.regular);
-                ensure!(!folder || mode != OpenMode::Choose, "文件夹请直接打开");
+                ensure!(!folder || mode != OpenMode::Choose, tr::folder_direct());
                 if !folder && mode != OpenMode::Reveal {
-                    ensure!(document(original), "此文件类型不直接打开，请在文件夹中显示");
+                    ensure!(document(original), tr::unsupported_file());
                 }
                 let path = if restore {
                     self.materialize(id, part)?
@@ -155,10 +158,7 @@ impl Store {
                 OpenPlan::File(path, mode)
             }
         } else {
-            ensure!(
-                mode != OpenMode::Reveal && index.is_none(),
-                "这条记录没有文件"
-            );
+            ensure!(mode != OpenMode::Reveal && index.is_none(), tr::no_files());
             match kind {
                 Kind::Link | Kind::Text | Kind::Rich => {
                     let text: String =
@@ -168,18 +168,18 @@ impl Store {
                     } else {
                         ensure!(
                             !text.is_empty() && text.len() <= MAX_TEXT_BYTES,
-                            "没有可打开的文本"
+                            tr::no_open_text()
                         );
                         OpenPlan::File(self.open_copy(id, "txt", text.as_bytes())?, mode)
                     }
                 }
                 Kind::Image => {
                     let raw = self.body(id)?;
-                    let image = media::decode_clip(&raw).context("无法读取原始图片")?;
+                    let image = media::decode_clip(&raw).context(tr::source_image())?;
                     let png = media::encode_png(&image)?;
                     OpenPlan::File(self.open_copy(id, "png", &png)?, mode)
                 }
-                _ => anyhow::bail!("没有可打开的内容"),
+                _ => anyhow::bail!(tr::nothing_to_open()),
             }
         };
         tx.commit()?;
@@ -193,7 +193,7 @@ impl Store {
         fs::create_dir_all(&base)?;
         ensure!(
             media::file_for_open(&base.to_string_lossy()).is_some_and(|f| !f.regular),
-            "外部打开目录不可用"
+            tr::open_dir()
         );
         let mut stage = None;
         for suffix in 0..1000 {
@@ -229,6 +229,6 @@ impl Store {
                 Err(e) => return Err(e.into()),
             }
         }
-        anyhow::bail!("无法建立新的文件副本")
+        anyhow::bail!(tr::copy_error())
     }
 }

@@ -1,6 +1,7 @@
 //! Data flow. I/O never runs on the GPUI thread. A single WAL writer, a
 //! coalescing search reader, and a separate high-priority recall reader keep
 //! clipboard bursts and video archiving from blocking the next paste.
+use crate::i18n as tr;
 use crate::{
     clipboard::Formats,
     model::*,
@@ -134,8 +135,9 @@ impl Service {
         mut owner: isize,
     ) -> Result<(Self, async_channel::Receiver<Event>)> {
         let demo = demo_dir.is_some();
-        let mut db = Store::open(root).context("无法打开历史数据库")?;
+        let mut db = Store::open(root).context(tr::open_store())?;
         let settings = db.settings()?;
+        settings.language.activate();
         if sample {
             crate::sample::populate(&mut db, root)?;
         }
@@ -170,7 +172,7 @@ impl Service {
                             sequence = n;
                             // Bound memory when the producer is faster than disk.
                             if cmd.len() >= 24 || (cmd.len() >= 3 && raw.bytes() > 16 * MIB) {
-                                emit(&tx, Event::Notice("写入繁忙，已跳过一次复制".into()));
+                                emit(&tx, Event::Notice(tr::write_busy().into()));
                             } else if cmd
                                 .send(Command::Capture(Box::new(raw), source, now()))
                                 .is_err()
@@ -204,7 +206,7 @@ impl Service {
                 match result {
                     Ok(page) if queries.is_empty() => emit(&tx, Event::Results(page)),
                     Err(e) if queries.is_empty() => {
-                        emit(&tx, Event::Notice(format!("检索失败 · {e}")))
+                        emit(&tx, Event::Notice(format!("{} · {e}", tr::search_failed())))
                     }
                     _ => {}
                 }
@@ -246,7 +248,7 @@ impl Service {
                     if session.as_ref().map(|v| v.0) != Some(id) {
                         session = Some((id, reader.open_movie(id)?));
                     }
-                    let movie = &session.as_ref().context("视频不可用")?.1.movie;
+                    let movie = &session.as_ref().context(tr::no_video())?.1.movie;
                     let image = crate::store::display_image(movie.at(fraction, 768)?);
                     Ok(MovieFrame {
                         image,
@@ -322,11 +324,11 @@ impl Service {
             if let Command::Save(change) = error.0 {
                 emit(
                     &self.events,
-                    Event::Saved(change.id, Err(anyhow::anyhow!("数据库不可用"))),
+                    Event::Saved(change.id, Err(anyhow::anyhow!(tr::no_db()))),
                 );
                 return;
             }
-            emit(&self.events, Event::Notice("数据库不可用".into()));
+            emit(&self.events, Event::Notice(tr::no_db().into()));
         }
     }
     pub fn edit(&self, id: i64, ticket: u64) {
@@ -412,7 +414,7 @@ impl Service {
         {
             emit(
                 &self.events,
-                Event::Written(ticket, mode, Err(anyhow::anyhow!("剪贴板服务不可用"))),
+                Event::Written(ticket, mode, Err(anyhow::anyhow!(tr::no_service()))),
             );
         }
     }
@@ -424,6 +426,7 @@ impl Service {
     }
 
     pub fn apply(&mut self) {
+        self.settings.language.activate();
         *self.config.write().unwrap() = self.settings.clone();
         if let Some(listener) = &self.listener {
             listener.configure(self.settings.take_win_v, self.settings.paused);
@@ -441,12 +444,12 @@ impl Service {
             let result = match native::choose_file(hwnd, export) {
                 Ok(Some(path)) if export => Store::reader(&root)
                     .and_then(|store| store.export(&path))
-                    .map(|()| Some("备份已导出".into())),
+                    .map(|()| Some(tr::exported().into())),
                 Ok(Some(path)) => {
                     if jobs.send(Command::Import(path)).is_ok() {
                         return;
                     }
-                    Err(anyhow::anyhow!("数据库不可用"))
+                    Err(anyhow::anyhow!(tr::no_db()))
                 }
                 Ok(None) => Ok(None),
                 Err(error) => Err(error),
@@ -521,9 +524,7 @@ fn write_loop(
                 })
             }
             Command::Import(path) => {
-                let result = db
-                    .import(&path)
-                    .map(|n| Some(format!("已合并 {n} 条新记录")));
+                let result = db.import(&path).map(|n| Some(tr::imported(n)));
                 emit(&tx, Event::Transfer(result));
                 Ok(true)
             }
@@ -534,7 +535,7 @@ fn write_loop(
         };
         match change {
             Ok(true) => emit(&tx, Event::Refresh),
-            Err(e) => emit(&tx, Event::Notice(format!("历史记录 · {e}"))),
+            Err(e) => emit(&tx, Event::Notice(format!("{} · {e}", tr::history()))),
             _ => {}
         }
     }

@@ -1,108 +1,111 @@
 <div align="center">
+  <p><strong>English</strong> &nbsp; · &nbsp; <a href="README.zh-CN.md">简体中文</a></p>
   <img src="assets/mark.svg" width="64" height="64" alt="">
   <h1>RLPaste</h1>
-  <p><strong>先把需要的都复制好，粘贴时再挑。</strong></p>
-  <p>用 <kbd>Win</kbd> + <kbd>V</kbd> 找回文字、链接、截图和文件，直接贴回原来的输入框。</p>
-  <p><sub>Windows 10 / 11 x64 &nbsp; · &nbsp; Rust &nbsp; · &nbsp; GPUI &nbsp; · &nbsp; SQLite</sub></p>
+  <p><strong>Copy as you go. Paste in any order.</strong></p>
+  <p>Press <kbd>Win</kbd> + <kbd>V</kbd> to search your local clipboard history and paste right where you were typing.</p>
+  <p><sub>Windows 10 / 11 x64 &nbsp; · &nbsp; Simplified Chinese UI &nbsp; · &nbsp; Rust &nbsp; · &nbsp; GPUI &nbsp; · &nbsp; SQLite</sub></p>
   <p>
-    <a href="https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/RLPaste-0.1.3-Windows-x64.zip"><strong>下载普通版</strong></a>
+    <a href="https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/RLPaste-0.1.3-Windows-x64.zip"><strong>Download standard ZIP</strong></a>
     &nbsp; · &nbsp;
-    <a href="https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/RLPaste-0.1.3-Portable-x64.zip"><strong>下载便携版</strong></a>
+    <a href="https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/RLPaste-0.1.3-Portable-x64.zip"><strong>Download portable ZIP</strong></a>
     &nbsp; · &nbsp;
-    <a href="https://github.com/ChunchunOwO/RLPaste/releases/tag/v0.1.3">v0.1.3 更新说明</a>
+    <a href="https://github.com/ChunchunOwO/RLPaste/releases/tag/v0.1.3">v0.1.3 release notes</a>
   </p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/preview/history.png">
-    <img src="docs/preview/light.png" width="466" alt="RLPaste 历史列表，包含一条消息、链接、截图、Word 富文本、视频和文件">
+    <img src="docs/preview/light.png" width="466" alt="RLPaste clipboard history with a message, a link, a screenshot, formatted text, a video and a file">
   </picture>
   <p>
-    <a href="docs/preview/RLPaste.mp4">看 11 秒演示</a>
+    <a href="docs/preview/RLPaste.mp4">Watch the 11-second demo</a>
     &nbsp; · &nbsp;
-    <a href="docs/guide.md">使用手册</a>
+    <a href="docs/guide.md">User guide (中文)</a>
     &nbsp; · &nbsp;
-    <a href="docs/verification.md">测试记录</a>
+    <a href="docs/verification.md">Test results (中文)</a>
   </p>
 </div>
 
-## 连续复制三样，先粘第一样
+## Get started
 
-先复制一段话，再复制一个链接，最后截一张图。要把第一段话贴进聊天框，按 <kbd>Win</kbd> + <kbd>V</kbd> 打开面板，松开按键，再按 <kbd>Alt</kbd> + <kbd>3</kbd>。数字对应当前列表里的位置。
+Extract the ZIP and run `RLPaste.exe`. Neither edition requires an installer, Rust or a separate copy of SQLite.
 
-隔了几天才想起来？
+| Edition | Where your history lives | Best for |
+| --- | --- | --- |
+| [Standard][standard] | `%LOCALAPPDATA%\RLPaste` | Everyday use. You can move the app without moving your history. |
+| [Portable][portable] | The `Data` folder beside `RLPaste.exe` | Taking your history with you. Keep `portable.flag` and move the whole folder together. |
 
-1. 打开面板，直接输入记得的几个字。
-2. **单击一条记录**，面板会自动收起，内容粘贴回原输入框。也可以用方向键选中，再按 <kbd>Enter</kbd>。
-3. 需要连续粘贴时，点亮右上角的图钉。按 <kbd>Ctrl</kbd> + <kbd>,</kbd> 可以分别设置单击动作和粘贴后是否关闭。
+RLPaste starts with the next item you copy. Your existing Windows clipboard history stays separate. Before upgrading or switching editions, right-click the tray icon and choose **Quit RLPaste** (`退出 RLPaste`).
 
-搜索可以混用内容、来源应用、文件名和路径。比如输入 `chrome rust`，就能找出从 Chrome 复制过的 Rust 链接。只匹配到一条记录时，面板就收起到一行。
+- **Try it with sample data.** Run `.\RLPaste.exe --demo` from the extracted folder. Demo mode uses a temporary database and leaves your clipboard and global shortcuts alone.
+- **Keep Win + V for Windows.** Press <kbd>Ctrl</kbd> + <kbd>,</kbd> to open settings and turn off `用 Win + V 打开`. Use <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd> for RLPaste. Quitting the app also releases Win + V. Launch at sign-in is off by default.
+- **Verify a download.** The builds are unsigned. Use `Get-FileHash` in PowerShell to compare your ZIP or EXE with the [SHA-256 checksums][checksums].
+
+## Copy three things and paste the first
+
+Copy a sentence, copy a link, then take a screenshot. To paste the sentence into a chat, click the message box, press <kbd>Win</kbd> + <kbd>V</kbd>, release both keys, then press <kbd>Alt</kbd> + <kbd>3</kbd>. The numbers 1–9 follow the order of the current results.
+
+Looking for something you copied last week?
+
+1. Open the panel and start typing. Search across text, source apps, file names and paths. For example, `chrome rust` finds Rust links you copied from Chrome.
+2. **Click a result** or select it with the arrow keys and press <kbd>Enter</kbd>. By default, the panel closes and RLPaste pastes into the original input field.
+3. To paste several items in a row, click the pin in the upper right. Settings let you choose whether a click pastes, copies or previews a clip. A separate switch controls whether the panel closes after pasting.
 
 <p align="center">
-  <img src="docs/preview/search.png" width="466" alt="搜索 rust 后，窗口收起到只显示一条匹配的链接">
+  <img src="docs/preview/search.png" width="466" alt="The panel shrinks to a single row when only one link matches the search for rust">
 </p>
 
-## 粘贴前，顺手改一下时间
+## Edit before you paste
 
-把“下午三点”改成“下午四点半”，再补一句“请带上相机和电池”。右键选**编辑内容**，改完按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 保存并粘贴。想保留原话，可以另存为新记录。编辑富文本时会自动另存纯文本，原来的排版还在。
+Suppose your meeting moves from 3 PM to 4:30 PM. Right-click the message and choose **Edit** (`编辑内容`), or press <kbd>F2</kbd>. Change the time, add a reminder to bring a camera and batteries, then press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to save and paste.
+
+To keep both versions, press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> to save a new clip. When you edit rich text, RLPaste automatically saves a plain-text copy and keeps the formatted original.
 
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/preview/editor.png">
-    <img src="docs/preview/edit.webp" width="466" alt="在内置编辑器里把三点改成四点半，再补上一行文字">
+    <img src="docs/preview/edit.webp" width="466" alt="Editing the meeting time and adding a second line in the built-in editor">
   </picture>
   <br>
-  <sub><a href="docs/preview/context-text.png">右键菜单</a> &nbsp; · &nbsp; <a href="docs/preview/editor.png">静态截图</a></sub>
+  <sub><a href="docs/preview/context-text.png">Right-click menu</a> &nbsp; · &nbsp; <a href="docs/preview/editor.png">Still image</a></sub>
 </p>
 
-## 不同内容，按需取用
+## What you can copy
 
-| 复制的内容 | 可以怎么用 |
+| Content | What you can do |
 | --- | --- |
-| 文本、链接 | 直接搜索、收藏、编辑，或用默认浏览器打开网址。相同内容和格式再次复制时合并计数。 |
-| Word、网页片段 | 保留 HTML、RTF 和可用的纯文本。按 <kbd>Shift</kbd> + <kbd>Enter</kbd> 去掉格式再贴。 |
-| 截图、图片文件 | 按空格看大图。截图按图像粘贴，从资源管理器复制的图片按文件粘贴。 |
-| 视频文件 | 查看封面和时长，静音预览，拖动进度条找画面。预览依赖系统解码器。 |
-| 一组文件 | 整组粘贴，或从右键菜单挑一个打开、定位到文件夹。按 <kbd>Shift</kbd> + <kbd>Enter</kbd> 粘贴路径。 |
+| Text and links | Search, edit, mark a favorite or open a URL in your default browser. Copying the same content in the same formats updates its count. |
+| Word and web selections | Keep HTML, RTF and plain text when available. Press <kbd>Shift</kbd> + <kbd>Enter</kbd> to paste without formatting. |
+| Screenshots and image files | Press <kbd>Space</kbd> for a larger preview. Screenshots paste as images. Pictures copied from File Explorer paste as files. |
+| Video files | See the thumbnail and duration, preview silently and drag the timeline to find a frame. Playback uses the codecs installed on your PC. |
+| Groups of files | Paste the whole group or right-click to open one file or show it in File Explorer. Press <kbd>Shift</kbd> + <kbd>Enter</kbd> to paste file paths. |
 
 <details>
-<summary>查看更多界面 · 富文本预览、文件操作、设置与迁移</summary>
+<summary>More screenshots of rich text, file actions, settings and backups</summary>
 
 <p align="center">
-  <img src="docs/preview/rich.png" width="46%" alt="带标题和项目列表的富文本预览">
-  <img src="docs/preview/context-file.png" width="46%" alt="多文件记录的打开方式和路径操作">
+  <img src="docs/preview/rich.png" width="46%" alt="Rich text preview with a heading and a list">
+  <img src="docs/preview/context-file.png" width="46%" alt="File actions for a clip containing multiple files">
   <br>
-  <img src="docs/preview/settings.png" width="46%" alt="外观、单击行为、自动关闭和快捷键设置">
-  <img src="docs/preview/storage.png" width="46%" alt="历史上限、附件归档和备份迁移">
+  <img src="docs/preview/settings.png" width="46%" alt="Settings for appearance, click behavior, automatic closing and shortcuts">
+  <img src="docs/preview/storage.png" width="46%" alt="History limits, file archiving and backup controls">
 </p>
 
 </details>
 
-## 选一个版本，解压运行
+## Local storage and backups
 
-两个版本都只需解压后运行 `RLPaste.exe`，无需安装 Rust 或 SQLite。**从托盘退出旧版**后再切换。首次运行从新复制的内容开始记录，不导入 Windows 现有历史。
+RLPaste stores your history, favorites and archived files in a local SQLite database named `history.sqlite3`. By default, it keeps the latest **1,000 non-favorite clips** within a budget of about **2 GiB**. Favorites are exempt from automatic cleanup.
 
-| 版本 | 适合 | 数据位置 |
-| --- | --- | --- |
-| [普通版][standard] | 日常使用，程序可以移到其他目录 | `%LOCALAPPDATA%\RLPaste` |
-| [便携版][portable] | 把程序和数据放在一起，整个文件夹带走 | 程序旁的 `Data`，请保留 `portable.flag` |
+**Moving to another PC?** Open settings with <kbd>Ctrl</kbd> + <kbd>,</kbd> and select **Data and migration** (`数据与迁移`). Choose **Export backup** (`导出备份`) and transfer the `.rlpaste` file. On the new PC, choose **Merge backup** (`合并备份`). RLPaste merges duplicates, brings over favorites and missing attachments, and keeps the new PC’s settings.
 
-- **只想先看看** · 在解压目录运行 `.\RLPaste.exe --demo`，使用临时样例库，不监听系统剪贴板，也不接管快捷键。
-- **快捷键冲突** · 备用键是 <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>V</kbd>。在设置中可关闭 Win + V 接管，退出程序后也会释放。登录自启动默认关闭。
-- **校验文件** · 发布包未签名。可用 PowerShell 的 `Get-FileHash` 对照 [SHA-256 校验值][checksums]。
-
-## 数据留在哪里
-
-历史、收藏和已归档附件都在本地 SQLite 数据库 `history.sqlite3` 里。默认保留最近 **1,000 条未收藏记录**，未收藏内容另有约 **2 GiB** 的容量预算。收藏不参与自动清理。
-
-**换电脑**时，在「设置 → 数据与迁移」导出一个 `.rlpaste` 文件，在新电脑上选「合并备份」。已有记录会去重，收藏和缺失的附件会合并，保留新电脑的设置。
-
-单条记录默认最多归档 **128 MiB** 本地文件。标有“仅路径”的文件仍需原件，迁移时请一并带走。网页视频链接只保存网址。
+By default, RLPaste archives up to **128 MiB** of local files per clip. Bring the originals for any files marked **Path only** (`仅路径`). Copying a link to an online video saves the URL.
 
 > [!IMPORTANT]
-> 历史和备份都是**本地明文**。复制密码、密钥等敏感内容前，可从托盘暂停记录。右键记录可以忽略该来源应用。RLPaste 不会更改 Windows 自带的历史或云同步设置。
+> Clipboard history and backups are **unencrypted**. Before copying passwords or keys, right-click the tray icon and choose **Pause recording** (`暂停记录`). To exclude an app, right-click one of its clips and choose `忽略此应用`. RLPaste leaves Windows clipboard history and cloud sync settings unchanged.
 
-## 源码与构建
+## Build from source
 
-Windows x64 开发环境需要 rustup、Visual Studio 2022 C++ Build Tools 和 Windows SDK。仓库通过 `rust-toolchain.toml` 固定 Rust 工具链。
+On Windows x64, install rustup, Visual Studio 2022 C++ Build Tools and the Windows SDK. The repository pins the Rust toolchain in `rust-toolchain.toml`.
 
 ```powershell
 git clone https://github.com/ChunchunOwO/RLPaste.git
@@ -111,13 +114,13 @@ cargo build --locked --release
 .\target\release\rlpaste.exe --demo
 ```
 
-- [虚拟列表](src/ui/list.rs) · GPUI + D3D11 渲染，列表按可见范围生成，静止时无需持续刷新。
-- [焦点恢复](src/native/paste.rs) · 粘贴前复核原窗口、输入焦点和剪贴板。用户切换应用时取消自动粘贴，避免贴错位置。
-- [存储与迁移](src/store/transfer.rs) · SQLite WAL、一致性快照和事务合并。大附件的读取和写入在后台完成。
+- The [virtualized list](src/ui/list.rs) renders visible rows with GPUI and D3D11 and stops redrawing when idle.
+- The [paste handler](src/native/paste.rs) checks the original window, input focus and clipboard before pasting. Switching apps cancels the paste.
+- The [storage layer](src/store/transfer.rs) uses SQLite in WAL mode, consistent snapshots and transactional merges. Large file transfers run in the background.
 
-[完整快捷键与命令行](docs/guide.md) · [测试方法与验证范围](docs/verification.md) · [Windows 打包脚本](scripts/package.ps1) · [报告问题](https://github.com/ChunchunOwO/RLPaste/issues/new)
+[Shortcuts and command-line options (中文)](docs/guide.md) · [Test coverage (中文)](docs/verification.md) · [Windows packaging script](scripts/package.ps1) · [Report an issue](https://github.com/ChunchunOwO/RLPaste/issues/new)
 
-反馈粘贴问题时，请附上版本号、目标应用、内容类型和提示原文。用示例文字复现即可，请勿上传真实剪贴板记录或数据库。
+For paste issues, include the RLPaste version, target app, content type and exact error message. Reproduce the issue with sample text and keep your real clipboard history and database private.
 
 [standard]: https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/RLPaste-0.1.3-Windows-x64.zip
 [portable]: https://github.com/ChunchunOwO/RLPaste/releases/download/v0.1.3/RLPaste-0.1.3-Portable-x64.zip
